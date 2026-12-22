@@ -345,7 +345,11 @@ Output files per variant:
 A heterozygous sample gives four CTCE peaks: two homoduplexes and two
 heteroduplexes.  `varmelt/hetmelt.py` predicts **which peak is which and in
 what order they elute**; the GUI shows it in the info panel of a wt/mut pair
-(e.g. `Predicted CTCE peaks: 1 G/G · 2 A/A · 3 G·T · 4 A·C`).
+(e.g. `Predicted CTCE peaks: 1 G/G · 2 A/A · 3 G·T · 4 A·C`).  The
+**Heteroduplexes** box above the melt chart also draws the two heteroduplex
+melting maps of each plotted pair (dotted = first-eluting, dash-dot =
+second, in the pair's colour, with the predicted order in the legend); it is
+available with one or two plotted pairs only, to keep the chart readable.
 
 - **Predicted:** order and identity.  The most stable duplex elutes first,
   ranked by the local Tm at the variant base (`tm_site`; the domain mean
@@ -369,6 +373,30 @@ what order they elute**; the GUI shows it in the info panel of a wt/mut pair
   complement of the clamp oligo.  Indels get the homoduplex order only.
 - **Warnings:** variant not in the lowest-melting domain, homoduplexes
   within 0.1 °C (may co-migrate), A↔T placeholder, indel.
+- **Limitations** (also in the GUI help, section 7):
+  - order, not spacing: the order was right in every tested case (27/27
+    fragments 2007, 12/12 KRAS exon 1 mutants with strand-labelled
+    heteroduplexes from the 2001–02 data), but peak gaps do not follow ΔTm
+    between fragments;
+  - one penalty per mismatch type, fitted on one sequence (KRAS codons
+    12/13); neighbouring bases matter (KRAS G·A heteroduplex 98–138 vs
+    213–242 scans from the homoduplexes depending on codon position), and
+    the context-dependent `santalucia-nn` option catches part of it but does
+    not predict positions better;
+  - single-base substitutions only: adjacent double changes (e.g. BRAF
+    V600D) and indels get no heteroduplex curves;
+  - equilibrium melting in Na⁺: CTCE runs in urea with temperature cycling,
+    so positions also shift with run temperature (~0.05 of the span per °C)
+    and with the mobility of melted forms. Confirm the order with a well of
+    known genotype before naming bands in a new assay.
+
+**GC clamp orientation.** The clamp oligo is a 5′ tail on the primer that
+carries it. With a 3′ clamp the reverse primer is ordered as clamp + primer,
+and the fragment's top strand ends with the clamp's reverse complement; the
+melting maps, ΔTm, Δarea, shape check and heteroduplex prediction all use
+that sequence (before 0.4.1 the maps appended the oligo as written and the
+primer table showed it after the reverse primer; Tm values of 3′-clamped
+fragments shift slightly).
 
 Headless (stable JSON keys, documented in `varmelt/hetmelt.py`; this is what
 Limoncello calls):
@@ -381,7 +409,13 @@ Limoncello calls):
 ```
 
 Options: `--clamp-side 5|3|none` (default 5), `--clamp-seq` (default the
-42-nt clamp), `--na` (default 0.013).  Errors exit with code 1 and a message
+42-nt clamp), `--na` (default 0.013), `--mismatch-params kras-fit|santalucia-nn`
+(default `kras-fit`; `santalucia-nn` uses the published context-dependent
+nearest-neighbour mismatch stacks of Allawi & SantaLucia 1997-98, Peyret et
+al. 1999 and SantaLucia & Hicks 2004 as ΔΔH − TΔΔS on the two stacks beside
+the mismatch; it also covers A·A / T·T, but it did not predict the CTCE peak
+positions better than the KRAS fit, so it is not the default).  Errors exit
+with code 1 and a message
 on stderr.
 
 ## Model notes

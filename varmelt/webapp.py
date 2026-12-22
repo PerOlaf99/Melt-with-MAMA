@@ -553,11 +553,8 @@ def _pair_fragments(r: dict) -> list:
             it.fp_seq, it.rp_seq, r["refseq"], r["altseq"],
             ps, pe, side, r.get("idx"), na=0.013)
         clamp_len = len(GC_CLAMP) if side else 0
-        frag = r["refseq"][ps:pe + 1]
-        if side == "5'":
-            frag = GC_CLAMP + frag
-        elif side == "3'":
-            frag = frag + GC_CLAMP
+        from .primers import clamped
+        frag = clamped(r["refseq"][ps:pe + 1], side)
         fm, fin = rep._fragment_variant(len(frag), side, clamp_len,
                                         r.get("idx"), ps, pe)
         frag_html = rep.seq_html(frag,

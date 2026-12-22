@@ -140,7 +140,8 @@ class Item:
                 len(frag_ref), side, len(GC_CLAMP), var_idx, ps, pe)
         indel = (len(frag_ref_c) - len(frag_alt_c)
                  if alt_prof is not None else 0)
-        return {"seq": frag_ref_c, "ref_prof": ref_prof,
+        return {"seq": frag_ref_c, "alt_seq": frag_alt_c if paired else None,
+                "ref_prof": ref_prof,
                 "alt_prof": alt_prof, "clamp_len": clamp_len,
                 "clamp_side": side, "mark_idx": mark, "indel": indel,
                 "paired": paired}
@@ -162,6 +163,40 @@ class Item:
                                         clamp_side=self.clamp_side(), na=na)
         except Exception:                                   # noqa: BLE001
             return None
+
+    def heteroduplex_profiles(self, na: float, fd: dict = None):
+        """Per-base melting maps of the two heteroduplexes of a wt/mut SNV
+        pair item, on the plotted (clamped) fragment, each with its elution
+        position from :meth:`predicted_peaks`, in elution order: a list of
+        dicts ``label``
+        ("G\u00b7T"), ``profile``, ``peak`` (1-based, or ``None``) and
+        ``order`` (the predicted order line).  ``[]`` for a single
+        sequence, a MAMA item, an indel or an error.  Both hetmelt calls
+        are memoised, so a redraw does not melt again.  *fd* is this item's
+        :meth:`fragment_profiles` result when the caller already has it."""
+        from .. import hetmelt
+        r = self.result
+        if (self.error or not r or not r.get("paired") or r.get("mama")
+                or self.kind != "pair"):
+            return []
+        fd = fd or self.fragment_profiles(na)
+        if not fd or not fd.get("alt_seq") or fd.get("indel"):
+            return []
+        try:
+            hets = hetmelt.heteroduplex_profiles(fd["seq"], fd["alt_seq"],
+                                                 na=na)
+        except Exception:                                   # noqa: BLE001
+            return []
+        pred = self.predicted_peaks(na)
+        labels = ([s["label"] for s in pred["species"]] if pred else [])
+        order = hetmelt.summary_line(pred) if pred else ""
+        for h in hets:
+            h["peak"] = (labels.index(h["label"]) + 1
+                         if h["label"] in labels else None)
+            h["order"] = order
+        # earlier-eluting heteroduplex first (it gets the dotted line)
+        hets.sort(key=lambda h: h["peak"] or 99)
+        return hets
 
     def to_dict(self) -> dict:
         d = {"kind": self.kind, "name": self.name, "clamp": self.clamp,

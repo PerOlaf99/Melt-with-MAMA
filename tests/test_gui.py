@@ -1588,3 +1588,82 @@ def test_info_panel_predicted_ctce_peaks():
        "a single sequence has no peak prediction")
     ok(win._predicted_peaks_html(None) == "", "no line without prediction")
     win.close()
+
+
+def test_heteroduplex_checkbox():
+    """The Heteroduplexes box draws the two heteroduplex maps of 1-2 plotted
+    pairs (cached on redraw), is disabled with a reason for 3+ pairs (tick
+    kept: the curves come back), and ignores single sequences."""
+    import json as _json
+    from PySide6.QtWidgets import QApplication
+    from varmelt import hetmelt
+    from varmelt.gui.main import MainWindow
+
+    app = QApplication.instance() or QApplication([])
+    with open(os.path.join(os.path.dirname(__file__), "data",
+                           "rs1695_gstp1_amplicon.json")) as fh:
+        d = _json.load(fh)
+    wt = d["amplicon"]
+    win = MainWindow()
+    win.resize(1200, 800)
+    win.show()
+    for k, alt in enumerate("GCT"):
+        p = d["pos"] - 1                        # same site, three alleles
+        mut = wt[:p] + alt + wt[p + 1:]
+        win.project.add(Item(kind="pair", name=f"pair{k}", wt=wt, mut=mut,
+                             clamp="5'", plot=(k == 0)))
+    win.project.add(Item(kind="seq", name="single", seq=wt, clamp="5'"))
+    for it in win.project.items:
+        it.compute(win.project.na)
+    win._refresh_list()
+    win._render_plots()
+    ok(win.het_check.isEnabled(), "enabled with one plotted pair")
+    ok(not win.het_check.isChecked(), "off by default")
+    ok(all(not ds.get("het") for ds in win.chart._datasets),
+       "no heteroduplex curves while unticked")
+
+    win.het_check.setChecked(True)
+    app.processEvents()
+    win.chart.repaint()
+    hets = [ds["het"] for ds in win.chart._datasets if ds.get("het")]
+    ok(len(hets) == 1 and [h["label"] for h in hets[0]]
+       == ["G\u00b7T", "A\u00b7C"], "one pair: G·T then A·C curves")
+    ok(win.chart._het_count == 2, "two heteroduplex curves painted")
+    texts = " | ".join(win.chart._legend_texts)
+    ok("het G\u00b7T  (peak 3)" in texts and "het A\u00b7C  (peak 4)" in texts,
+       "legend names the heteroduplexes with their peak")
+    ok("CTCE order: 1 G/G" in texts, "legend shows the predicted order")
+    single = [ds for ds in win.chart._datasets if ds["name"] == "single"]
+    ok(single and not single[0]["het"], "single sequence gets none")
+
+    hits = hetmelt._het_pair_profiles.cache_info().hits
+    win._render_plots()
+    ok(hetmelt._het_pair_profiles.cache_info().hits > hits,
+       "a redraw reuses the cached heteroduplex maps")
+
+    win.project.items[1].plot = True
+    win._render_plots()
+    ok(win.het_check.isEnabled(), "enabled with two plotted pairs")
+    ok(sum(1 for ds in win.chart._datasets if ds.get("het")) == 2,
+       "two pairs: both get heteroduplex curves")
+
+    win.project.items[2].plot = True
+    win._render_plots()
+    app.processEvents()
+    win.chart.repaint()
+    ok(not win.het_check.isEnabled(), "disabled with three plotted pairs")
+    ok("one or two pairs" in win.het_check.toolTip(), "tooltip says why")
+    ok(win.het_check.isChecked(), "the tick is remembered")
+    ok(all(not ds.get("het") for ds in win.chart._datasets)
+       and win.chart._het_count == 0, "curves stop with three pairs")
+
+    win.project.items[2].plot = False
+    win._render_plots()
+    ok(win.het_check.isEnabled()
+       and sum(1 for ds in win.chart._datasets if ds.get("het")) == 2,
+       "curves come back after unticking the third pair")
+
+    win.het_check.setChecked(False)
+    ok(all(not ds.get("het") for ds in win.chart._datasets),
+       "unticking removes the curves")
+    win.close()

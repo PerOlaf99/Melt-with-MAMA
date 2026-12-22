@@ -210,7 +210,7 @@ def _custom_pair(seq: str, chrom: str, c: dict, var_pos: int,
     if side in ("5'", "3'"):
         frag = seq[ps:pe + 1]
         frag_prof = rep.melt_profile(
-            (pr.GC_CLAMP + frag) if side == "5'" else (frag + pr.GC_CLAMP),
+            pr.clamped(frag, side),
             na)
         dip = pr.fragment_dip(frag_prof, side)
         if dip is not None and dip.get("has_dip") and side == "5'":

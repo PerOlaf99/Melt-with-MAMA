@@ -209,11 +209,9 @@ def clamp_fragment(amplicon: str, clamp_side):
     oligo attached to the ``"5'"`` or ``"3'"`` end -- the physical fragment
     CTCE runs.  Any other side (``None``, ``"none"``, ``""``) leaves the
     amplicon bare with ``clamp_len`` 0."""
-    from .primers import GC_CLAMP
-    if clamp_side == "5'":
-        return GC_CLAMP + amplicon, len(GC_CLAMP)
-    if clamp_side == "3'":
-        return amplicon + GC_CLAMP, len(GC_CLAMP)
+    from .primers import GC_CLAMP, clamped
+    if clamp_side in ("5'", "3'"):
+        return clamped(amplicon, clamp_side), len(GC_CLAMP)
     return amplicon, 0
 
 
@@ -391,13 +389,9 @@ def render_html(chrom: str, pos: int, ref_allele: str, alt_allele: str,
             frag_svg = render_fragment_svg(
                 fp, rp, seq, alt_seq or seq, ps, pe, clamp_side, var_idx,
                 na=na)
-            from .primers import GC_CLAMP
+            from .primers import GC_CLAMP, clamped
             clamp_len = len(GC_CLAMP) if clamp_side in ("5'", "3'") else 0
-            frag = seq[ps:pe + 1]
-            if clamp_side == "5'":
-                frag = GC_CLAMP + frag
-            elif clamp_side == "3'":
-                frag = frag + GC_CLAMP
+            frag = clamped(seq[ps:pe + 1], clamp_side)
             frag_mark, frag_inside = _fragment_variant(
                 len(frag), clamp_side, clamp_len, var_idx, ps, pe)
             frag_seq_html = seq_html(frag,

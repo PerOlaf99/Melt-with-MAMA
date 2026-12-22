@@ -48,6 +48,31 @@ def _numeric_c_locale():
             locale.setlocale(locale.LC_NUMERIC, prev)
 
 GC_CLAMP = "CGCCCGCCGCGCCCCGCGCCCGTCCCGCCGCCCCCGCCCGGG"
+_COMP = str.maketrans("ACGTacgt", "TGCAtgca")
+
+
+def clamp_on_top(side) -> str:
+    """The GC clamp as it sits on the fragment's top strand.
+
+    The clamp is synthesised as a 5' tail of one primer (``GC_CLAMP`` is
+    that oligo's tail, 5'->3').  On the forward primer ("5'" clamp) the top
+    strand starts with it as written; on the reverse primer ("3'" clamp) the
+    top strand ends with its reverse complement, which is what PCR makes.
+    "" for no clamp."""
+    if side == "5'":
+        return GC_CLAMP
+    if side == "3'":
+        return GC_CLAMP.translate(_COMP)[::-1]
+    return ""
+
+
+def clamped(frag: str, side) -> str:
+    """*frag* (top strand) with the GC clamp attached as PCR makes it."""
+    if side == "5'":
+        return GC_CLAMP + frag
+    if side == "3'":
+        return frag + clamp_on_top("3'")
+    return frag
 
 # CTCE: do not risk pan-melting into single strand / loss of separation on the
 # gel.  Keep the whole physical fragment (amplicon + GC clamp) at about this
@@ -352,8 +377,8 @@ def _attached_side(seq, ps, pe, na):
     frag = seq[ps:pe + 1]
     clamp_len = len(GC_CLAMP)
     from .report import melt_profile        # memoised: reused for Δarea
-    d5 = fragment_dip(melt_profile(GC_CLAMP + frag, na), "5'")
-    d3 = fragment_dip(melt_profile(frag + GC_CLAMP, na), "3'")
+    d5 = fragment_dip(melt_profile(clamped(frag, "5'"), na), "5'")
+    d3 = fragment_dip(melt_profile(clamped(frag, "3'"), na), "3'")
     for d in (d5, d3):
         if d is not None and d["has_dip"]:
             d["dip_pos"] = max(0, d["dip_pos"] - clamp_len) \
@@ -458,12 +483,14 @@ def fragment_dip(profile, clamp_side, tol=0.5):
 
 
 def attach_clamp(fp_seq: str, rp_seq: str, clamp: Optional[str]) -> Tuple[str, str]:
-    """Append the GC-clamp oligo to the chosen end of the amplicon."""
+    """The primers as ordered: the GC clamp as a 5' tail of the forward
+    primer ("5'" clamp, fragment's 5' end) or of the reverse primer ("3'"
+    clamp, fragment's 3' end).  Both primers are written 5'->3'."""
     if clamp is None:
         return fp_seq, rp_seq
     if clamp == "5'":
         return GC_CLAMP + fp_seq, rp_seq
-    return fp_seq, rp_seq + GC_CLAMP
+    return fp_seq, GC_CLAMP + rp_seq
 
 
 def annotate(item: PrimerResult, fp_seq: str, rp_seq: str) -> PrimerResult:
@@ -494,8 +521,10 @@ def assign_primer_tm(item: PrimerResult, na: float = 0.013) -> PrimerResult:
     rp = item.rp_seq
     if item.clamp_position == "5'" and fp.startswith(GC_CLAMP):
         fp = fp[len(GC_CLAMP):]
+    elif item.clamp_position == "3'" and rp.startswith(GC_CLAMP):
+        rp = rp[len(GC_CLAMP):]
     elif item.clamp_position == "3'" and rp.endswith(GC_CLAMP):
-        rp = rp[:-len(GC_CLAMP)]
+        rp = rp[:-len(GC_CLAMP)]            # written by MeltScope <= 0.4.0
     item.fp_tm_melt = _rounded_tm(primer_tm(fp, na))
     item.rp_tm_melt = _rounded_tm(primer_tm(rp, na))
     return item

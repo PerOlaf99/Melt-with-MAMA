@@ -245,3 +245,17 @@ def test_design_delta_area_matches_the_added_pair():
                                       clamp=c.clamp or "none")
         assert c.delta_area == p["delta_area"], (c.delta_area,
                                                  p["delta_area"])
+
+
+def test_3prime_clamp_is_attached_as_pcr_makes_it():
+    """The clamp is a 5' tail of the reverse primer: the oligo is clamp +
+    primer, and the fragment's top strand ends with the clamp's reverse
+    complement (as hetmelt has it)."""
+    from varmelt import primers as pr, report, hetmelt
+    rc = pr.GC_CLAMP.translate(str.maketrans("ACGT", "TGCA"))[::-1]
+    assert pr.clamp_on_top("3'") == rc and pr.clamp_on_top("5'") == pr.GC_CLAMP
+    fp, rp = pr.attach_clamp("AAAA", "CCCC", "3'")
+    assert fp == "AAAA" and rp == pr.GC_CLAMP + "CCCC"
+    frag, n = report.clamp_fragment("ACGTACGT", "3'")
+    assert frag == "ACGTACGT" + rc and n == len(pr.GC_CLAMP)
+    assert hetmelt.attach_clamp("ACGTACGT", pr.GC_CLAMP, "3'")[0] == frag

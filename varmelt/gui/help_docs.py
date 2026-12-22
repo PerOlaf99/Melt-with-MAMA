@@ -67,7 +67,10 @@ explanation</b>.</p>
     <i>Click</i> a row to select it (Ctrl/Shift+click selects several).</li>
 <li><b>+ sequence</b> / <b>+ wt/mut</b> &mdash; add a single sequence, or a
     wildtype and mutant version of the same fragment, with the GC clamp side
-    you choose.</li>
+    you choose.  The clamp is a 5&prime; tail of the primer that carries it:
+    a 3&prime; clamp sits on the reverse primer (ordered as clamp + primer),
+    so the fragment's top strand ends with the clamp's reverse complement,
+    as PCR makes it; the melting maps use that sequence.</li>
 <li><b>Edit…</b> changes the selected amplicon (e.g. a base or the clamp
     side); <b>Duplicate</b> copies it, so you can try a variation and keep the
     original; <b>Delete</b> removes it; <b>Clear</b> removes all amplicons
@@ -266,6 +269,21 @@ wt + mutant mix) gives in CTCE, in predicted elution order.
     G&middot;A 2.61, G&middot;T 3.21, G&middot;G 3.53, A&middot;C 3.75,
     C&middot;T 4.25, C&middot;C 4.68 kcal/mol.  A&middot;A and T&middot;T
     (A&harr;T SNPs) have no data and use a placeholder.</li>
+<li><b>Heteroduplex curves</b> &mdash; tick <b>Heteroduplexes</b> above the
+    melt chart to draw, for each plotted wt/mut pair, the melting maps of its
+    two heteroduplexes (same model, same fragment) in the pair's colour:
+    dotted = the heteroduplex predicted to elute first, dash-dot = the
+    second.  The legend names them (<i>het G&middot;T (peak 3)</i>) and adds
+    the predicted CTCE order.  To keep the chart readable the box works with
+    one or two plotted pairs only: with three or more it is greyed out (the
+    tooltip says why) and the curves disappear; the tick is kept, so they
+    come back when you untick pairs.  Single sequences, MAMA items and
+    indels get no heteroduplex curves.</li>
+<li><b>Published mismatch parameters</b> &mdash; the command line can use
+    the SantaLucia-lab nearest-neighbour mismatch stacks instead of the KRAS
+    fit (<code>--mismatch-params santalucia-nn</code>): context-dependent and
+    with values for A&middot;A / T&middot;T, but on the CTCE data they did
+    not predict the peak positions better, so the GUI uses the KRAS fit.</li>
 <li><b>Conventions</b> &mdash; <code>G/G</code> is a homoduplex of the G
     allele; <code>G&middot;T</code> is a heteroduplex with G on the top strand
     (the forward-primer strand as pasted) and T on the bottom strand.</li>
@@ -277,6 +295,51 @@ wt + mutant mix) gives in CTCE, in predicted elution order.
     Limoncello): <code>python -m varmelt.peaks --amplicon SEQ --pos N --alt B
     --json</code>, or <code>--wt/--mut</code>, or <code>--rsid RS --fwd
     PRIMER --rev PRIMER --genome hg38</code>.</li>
+</ul>
+
+<h4>What the heteroduplex curves are, and their limitations</h4>
+<p>
+A heteroduplex is one wildtype strand paired with one mutant strand: at the
+variant base the two strands do not pair (a mismatch such as G&middot;T), so
+the duplex is less stable than either homoduplex and melts at a lower
+temperature around the variant.  In CTCE the less stable a duplex is in the
+domain that melts during the run, the longer it is held back, so a
+heterozygote gives four peaks: the two homoduplexes, then the two
+heteroduplexes.  The dotted / dash-dot curves are the calculated melting maps
+of those two heteroduplexes.  Read them with these limits in mind:
+</p>
+<ul>
+<li><b>Order, not spacing.</b>  The curves rank the four species (which
+    homoduplex is more stable, which heteroduplex is the G&middot;T or
+    G&middot;A one and runs first).  That order was right in every tested
+    case: 27/27 fragments (Ekstr&oslash;m, Bj&oslash;rheim &amp; Thilly 2007)
+    and 12/12 KRAS exon 1 mutants (strand-labelled heteroduplexes, Per's
+    2001&ndash;02 data).  How far apart the peaks run does <b>not</b> follow
+    the calculated &Delta;Tm from one fragment to the next; use the typical
+    pattern 0 / 0.27 / 0.82 / 1 as the expectation.</li>
+<li><b>One penalty per mismatch type.</b>  The default (kras-fit) gives every
+    G&middot;T the same penalty, whatever its neighbours.  The neighbours do
+    matter: in KRAS the G&middot;A heteroduplex ran at 98&ndash;138 scans from
+    the homoduplexes for one codon position and 213&ndash;242 for another.
+    The published context-dependent values (<code>santalucia-nn</code>) catch
+    part of this but did not predict the positions better.</li>
+<li><b>Fitted on one sequence.</b>  The penalties come from KRAS codon 12/13
+    (one sequence context).  A&middot;A and T&middot;T (A&harr;T SNPs) have no
+    CTCE data: kras-fit uses a placeholder (flagged); santalucia-nn has
+    published values.</li>
+<li><b>Single-base substitutions only.</b>  Two or more adjacent changes
+    (e.g. BRAF V600D, c.1799_1800TG&gt;AT) and indels give no heteroduplex
+    curves; for indels only the homoduplex order is given.</li>
+<li><b>Equilibrium melting vs a moving, cycling gel.</b>  The maps are
+    equilibrium melting in Na<sup>+</sup> only.  CTCE runs in urea (about
+    21 &deg;C lower), with the temperature cycling, so a peak's position also
+    depends on the run temperature (the pattern shifts by about 0.05 of the
+    span per &deg;C) and on how fast melted molecules move; even fully melted
+    forms still separate a little.  The curves tell you where each duplex
+    melts, not where it will elute.</li>
+<li><b>Check against a known sample.</b>  Before naming bands by allele in a
+    new assay, confirm the predicted order with a well of known
+    genotype.</li>
 </ul>
 
 <h3><a name="score"></a>8. Score (0–100)</h3>

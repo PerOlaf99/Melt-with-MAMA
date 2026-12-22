@@ -215,3 +215,86 @@ def test_rsid_route_offline(monkeypatch, strand):
     assert out["source"]["amplicon"] == amp
     span = out["source"]["amplicon_end"] - out["source"]["amplicon_start"]
     assert span == len(amp) - 1
+
+
+# ------------------------------------------------- santalucia-nn mismatch set
+def test_default_params_unchanged_and_reported():
+    p = H.predict_peaks(RS1695["amplicon"], RS1695["pos"], "G")
+    assert p["mismatch_params"] == "kras-fit" == H.DEFAULT_MISMATCH_PARAMS
+    assert [s["ddg"] for s in p["species"][2:]] == [3.21, 3.75]
+    with pytest.raises(ValueError):
+        H.predict_peaks(RS1695["amplicon"], RS1695["pos"], "G",
+                        mismatch_params="nonsense")
+
+
+def test_nn_tables_complete():
+    """16 Watson-Crick stacks and every single-mismatch stack (4 WC
+    neighbours x 12 ordered mismatches x 2 sides)."""
+    assert len(H.NN_WC) == 16 and len(H.NN_MM) == 96
+    assert H.NN_WC["AA/TT"] == (-7.9, -22.2)       # SantaLucia & Hicks 2004
+    assert H.NN_MM["CG/GT"] == (-4.1, -11.7)       # Allawi & SantaLucia 1997
+
+
+def test_nn_stack_terms_by_hand():
+    """G>A in ...CGA... : G.T heteroduplex (G top) = stacks CG/GT and GA/TT
+    minus the mean of the G and A homoduplex Watson-Crick stacks."""
+    x, y = "TTCGATT", "TTCAATT"
+    t = H.nn_stack_terms(x, y, 3)
+    mm1, mm2 = H.NN_MM["CG/GT"], H.NN_MM["GA/TT"]
+    w = [H.NN_WC[k] for k in ("CG/GC", "CA/GT", "GA/CT", "AA/TT")]
+    assert t[0][0] == pytest.approx(mm1[0] - (w[0][0] + w[1][0]) / 2)
+    assert t[1][1] == pytest.approx(mm2[1] - (w[2][1] + w[3][1]) / 2)
+    assert H.stack_ddg(t) > 0                       # a mismatch destabilises
+
+
+def test_nn_rs1695_order_and_no_placeholder():
+    p = H.predict_peaks(RS1695["amplicon"], RS1695["pos"], "G",
+                        mismatch_params="santalucia-nn")
+    assert p["order"] == "G/G A/A G\u00b7T A\u00b7C"
+    assert p["mismatch_params"] == "santalucia-nn"
+    assert 2.0 < p["species"][2]["ddg"] < p["species"][3]["ddg"] < 6.0
+    amp = RS1695["amplicon"]
+    i = next(k for k in range(60, 120) if amp[k] == "A")
+    q = H.predict_peaks(amp, i + 1, "T", mismatch_params="santalucia-nn")
+    assert not q["flags"]["placeholder_ddg"]
+    assert not any("placeholder" in w for w in q["warnings"])
+
+
+@pytest.mark.parametrize("alt", ["T", "C", "A"])
+def test_nn_kras_codon12_gn_first(alt):
+    """KRAS 2001-02 archive strand labels: the G.N heteroduplex is first."""
+    p = H.predict_peaks(KRAS["amplicon"], KRAS["codon12_first"], alt,
+                        clamp_seq=KRAS["clamp40"], clamp_side="3'",
+                        mismatch_params="santalucia-nn")
+    assert p["species"][2]["top"] == "G"
+
+
+def test_heteroduplex_profiles_cached():
+    amp = H.DEFAULT_CLAMP + RS1695["amplicon"]
+    v = 42 + RS1695["pos"] - 1
+    mut = amp[:v] + "G" + amp[v + 1:]
+    H._het_pair_profiles.cache_clear()
+    a = H.heteroduplex_profiles(amp, mut)
+    assert [h["label"] for h in a] == ["A\u00b7C", "G\u00b7T"]
+    assert all(len(h["profile"]) == len(amp) for h in a)
+    pred = H.predict_peaks(RS1695["amplicon"], RS1695["pos"], "G")
+    tms = {s["label"]: s["tm_site"] for s in pred["species"]}
+    for h in a:
+        assert h["profile"][v] == pytest.approx(tms[h["label"]], abs=1e-3)
+    H.heteroduplex_profiles(amp, mut)
+    assert H._het_pair_profiles.cache_info().hits == 1
+    assert H.heteroduplex_profiles(amp, amp[:50] + amp[51:]) == []
+
+
+def test_cli_mismatch_params():
+    out = subprocess.run(
+        [sys.executable, "-m", "varmelt.peaks", "--amplicon",
+         RS1695["amplicon"], "--pos", str(RS1695["pos"]), "--alt", "G",
+         "--mismatch-params", "santalucia-nn", "--json"],
+        cwd=ROOT, capture_output=True, text=True, check=True)
+    assert json.loads(out.stdout)["mismatch_params"] == "santalucia-nn"
+    bad = subprocess.run(
+        [sys.executable, "-m", "varmelt.peaks", "--amplicon",
+         RS1695["amplicon"], "--pos", "88", "--alt", "G",
+         "--mismatch-params", "x"], cwd=ROOT, capture_output=True, text=True)
+    assert bad.returncode == 2

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "varmelt"
-version = "0.4.0"
+version = "0.4.1"
 description = "Variant melting profiles and MAMA assays: Primer3 + Blossey-Carlon maps, allele-specific primers for SNPs and deletions"
 readme = "README.md"
 requires-python = ">=3.9"

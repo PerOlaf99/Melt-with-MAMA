@@ -16,7 +16,8 @@ and UCSC) unless ``--2bit`` points to a local genome.
 
 Options: ``--clamp-side 5|3|none`` (default 5: clamp on the forward
 primer), ``--clamp-seq`` (default MeltScope's 42-nt clamp), ``--na``
-(default 0.013 M), ``--json``.
+(default 0.013 M), ``--mismatch-params kras-fit|santalucia-nn`` (default
+kras-fit, see :mod:`varmelt.hetmelt`), ``--json``.
 
 ``--json`` prints the :func:`varmelt.hetmelt.predict_peaks` dict (keys are
 documented in :mod:`varmelt.hetmelt`; stable for Limoncello) plus
@@ -137,6 +138,12 @@ def build_parser():
                         "MeltScope's 42-nt clamp)")
     p.add_argument("--na", type=float, default=0.013,
                    help="Na+ (M), default 0.013")
+    p.add_argument("--mismatch-params", default=H.DEFAULT_MISMATCH_PARAMS,
+                   choices=H.MISMATCH_PARAMS,
+                   help="heteroduplex mismatch parameters: kras-fit (default; "
+                        "one ddG per mismatch type fitted on KRAS CTCE data) "
+                        "or santalucia-nn (published context-dependent "
+                        "nearest-neighbour mismatch stacks)")
     p.add_argument("--json", action="store_true",
                    help="print the prediction as JSON")
     return p
@@ -144,7 +151,8 @@ def build_parser():
 
 def run(args) -> dict:
     side = H.norm_clamp_side(args.clamp_side)
-    kw = dict(clamp_seq=args.clamp_seq, clamp_side=side, na=args.na)
+    kw = dict(clamp_seq=args.clamp_seq, clamp_side=side, na=args.na,
+              mismatch_params=args.mismatch_params)
     modes = [bool(args.amplicon), bool(args.wt or args.mut),
              bool(args.rsid)]
     if sum(modes) != 1:

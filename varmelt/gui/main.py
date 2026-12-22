@@ -4,7 +4,8 @@ import sys
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QAction, QGuiApplication
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox,
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox,
+                               QComboBox,
                                QDoubleSpinBox, QFileDialog, QHeaderView,
                                QHBoxLayout, QInputDialog, QLabel,
                                QLineEdit, QListWidget, QListWidgetItem,
@@ -271,6 +272,13 @@ class MainWindow(QMainWindow):
         tools.addWidget(b_minus)
         tools.addWidget(b_plus)
         tools.addWidget(b_reset)
+        tools.addSpacing(12)
+        # heteroduplex maps: only for one or two plotted wt/mut pairs (more
+        # would clutter the chart); the tick is kept while disabled, so the
+        # curves come back when the user unticks the extra pairs
+        self.het_check = QCheckBox("Heteroduplexes")
+        self.het_check.toggled.connect(self._on_het_toggled)
+        tools.addWidget(self.het_check)
         tools.addSpacing(12)
         tools.addWidget(QLabel("Legend"))
         self.legend_combo = QComboBox()
@@ -913,10 +921,45 @@ class MainWindow(QMainWindow):
         self.chart.set_legend_mode(mode)
         settings().setValue("legend_mode", mode)
 
+    HET_MAX_PAIRS = 2
+    HET_TIP_ON = ("Also draw the two heteroduplex melting maps of each "
+                  "plotted wt/mut pair (dotted / dash-dot, in the pair's "
+                  "colour) and their predicted CTCE peak order.  Available "
+                  "with one or two plotted pairs.")
+
+    def _het_pairs(self, shown):
+        """Plotted items that can get heteroduplex curves: wt/mut pairs that
+        are not MAMA items."""
+        return [it for it in shown if it.kind == "pair"
+                and (it.result or {}).get("paired")
+                and not (it.result or {}).get("mama")]
+
+    def _update_het_check(self, n_pairs: int) -> bool:
+        """Enable the Heteroduplexes box for 1-2 plotted pairs (else
+        disabled, with the reason as tooltip; its tick is kept).  Returns
+        whether heteroduplex curves are to be drawn."""
+        avail = 1 <= n_pairs <= self.HET_MAX_PAIRS
+        self.het_check.setEnabled(avail)
+        if avail:
+            tip = self.HET_TIP_ON
+        elif n_pairs == 0:
+            tip = ("Heteroduplex maps need a plotted wt/mut pair (single "
+                   "sequences and MAMA items have none).")
+        else:
+            tip = (f"{n_pairs} wt/mut pairs are plotted: heteroduplex maps "
+                   f"are shown for one or two pairs only, to keep the chart "
+                   f"readable.  Untick pairs in the list to use them.")
+        self.het_check.setToolTip(tip)
+        return avail and self.het_check.isChecked()
+
+    def _on_het_toggled(self, _checked=None):
+        self._render_plots()
+
     def _render_plots(self):
         """Rebuild the single overlay plot from every ticked item."""
         shown = [it for it in self.project.items if it.plot and it.result
                  and not it.error]
+        draw_het = self._update_het_check(len(self._het_pairs(shown)))
         if not shown:
             self.chart._status = ("tick an amplicon in the list to plot "
                                   "its melt map")
@@ -946,6 +989,8 @@ class MainWindow(QMainWindow):
                 "dip": bool(str(it.result.get("melting_shape") or "")
                             .startswith("dip")),
                 "color": color,
+                "het": (it.heteroduplex_profiles(self.project.na, fd)
+                        if draw_het else []),
             })
         self.chart.set_datasets(datasets)
 

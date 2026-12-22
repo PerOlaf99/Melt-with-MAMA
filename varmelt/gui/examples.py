@@ -8,12 +8,14 @@ demonstration of a melting-map property.
 # flat-vs-sloped contrast reported for high-resolution melting analyses:
 # with the GC clamp appended on the 5' the per-base map is a long dead-flat
 # run (~80 bp at 0.05 C), while with the clamp on the 3' the same fragment
-# becomes a steep single slope (~42 C of range).  Flat fragments resolve
-# mutations more weakly than a clean sloped single-melting-domain fragment
-# (Pichler et al., "Evaluation of High-Resolution Melting Analysis as a
-# Diagnostic Tool to Detect the BRAF V600E Mutation in Colorectal Tumors",
-# J Mol Diagn, PMID 15948220).  BRAF mutation analysis by CTCE itself:
-# Hinselwood, Abrahamsen & Ekstrom, Electrophoresis 2005;26:2553-2561.
+# becomes a steep single slope (~40 C of range, clamp attached as PCR makes
+# it).  Flat fragments resolve mutations more weakly than a clean sloped
+# single-melting-domain fragment (Pichler et al., "Evaluation of
+# High-Resolution Melting Analysis as a Diagnostic Tool to Detect the BRAF
+# V600E Mutation in Colorectal Tumors", J Mol Diagn).  BRAF mutation analysis
+# by CTCE itself: Hinselwood, Abrahamsen & Ekstrom, Electrophoresis
+# 2005;26:2553-2561, PMID 15948220 (that PMID is this CTCE paper, not
+# Pichler's, as an earlier version of this note said).
 BRAF_FLAT_VS_SLOPED = (
     "TTCCTTTACTTACTACACCTCAGATATATTTCTTCATGAAGACCTCACAGTAAAAATAGGTGA"
     "TTTTGGTCTAGCTACAGTGAAATCTCGATGGAGTGGGTCCCATCAGTTTGAACAGTTGTCTGGA"

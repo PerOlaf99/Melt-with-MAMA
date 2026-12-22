@@ -19,7 +19,20 @@ Model
   on the KRAS exon 1 CTCE data (Bjørheim et al. 2003; 24 heteroduplexes):
   G·A 2.61, G·T 3.21, G·G 3.53, A·C 3.75, C·T 4.25, C·C 4.68 kcal/mol.
   No data exist for A·A and T·T (A<->T SNPs); they use a placeholder
-  (4.0) and the result carries a warning.
+  (4.0) and the result carries a warning.  This is the default parameter
+  set, ``mismatch_params="kras-fit"``.
+* ``mismatch_params="santalucia-nn"`` (option; CLI ``--mismatch-params``)
+  instead penalises each of the two stacks by its own published
+  nearest-neighbour value, ``ddH - T*ddS`` with ``ddH = dH(mismatch stack)
+  - (dH(WC stack, allele X) + dH(WC stack, allele Y))/2`` (same for dS),
+  evaluated at every scan temperature: SantaLucia-lab 1 M NaCl tables
+  (Allawi & SantaLucia 1997-98, Peyret et al. 1999, SantaLucia & Hicks
+  2004; as bundled with primer3).  The salt correction is the same per
+  phosphate for both, so it cancels in the difference.  It is context-
+  dependent and covers A·A / T·T, but on the CTCE data it predicted the
+  peak spacing no better than kras-fit (heteroduplex_model REPORT.md
+  section 8), so it is not the default.  ``ddg`` is then reported as the
+  sum over the two stacks at 37 deg C.
 * Elution order: the most stable duplex runs first, so the species are
   sorted by their Tm at the variant base (``tm_site``) in descending order.
   ``tm_domain`` (mean Tm of the melting domain holding the variant) is
@@ -77,7 +90,8 @@ Returned dict (keys are stable; Limoncello reads them via
     ``homoduplex_tie``.
 ``warnings``
     list of human-readable strings (empty when nothing to flag).
-``na``, ``measure`` ("site"), ``model`` (provenance string),
+``na``, ``measure`` ("site"), ``mismatch_params`` ("kras-fit" or
+"santalucia-nn"), ``model`` (provenance string),
 ``model_version`` (int).
 
 This module is pure Python (no primer3, no Qt).
@@ -97,6 +111,63 @@ DDG = {"AG": 2.61, "GT": 3.21, "GG": 3.53, "AC": 3.75, "CT": 4.25,
        "CC": 4.68, "AA": 4.0, "TT": 4.0}
 PLACEHOLDER_DDG = frozenset({"AA", "TT"})
 
+#: Mismatch parameter sets for the heteroduplex stacks (``mismatch_params``).
+#: ``"kras-fit"``: one ddG per mismatch type (:data:`DDG`), split evenly
+#: over the two stacks beside the mismatch.  ``"santalucia-nn"``: the
+#: published nearest-neighbour stacks of the SantaLucia lab (see
+#: :data:`NN_WC` / :data:`NN_MM`), context-dependent per stack.
+MISMATCH_PARAMS = ("kras-fit", "santalucia-nn")
+DEFAULT_MISMATCH_PARAMS = "kras-fit"
+
+# Nearest-neighbour stacks at 1 M NaCl, "5'XY3'/3'ZW5'" then dH (kcal/mol)
+# and dS (cal/(K mol)): 16 Watson-Crick stacks (SantaLucia & Hicks 2004)
+# and the 96 stacks holding one internal mismatch next to a Watson-Crick
+# pair (G.T Allawi & SantaLucia 1997; G.A, C.T, A.C Allawi & SantaLucia
+# 1998; A.A, C.C, G.G, T.T Peyret et al. 1999).  Copied from primer3's
+# primer3_config/stack.dh|ds and stackmm.dh|ds (the tables primer3 itself
+# uses) so this module needs no primer3 at run time.
+_NN_TABLE = """
+    AA/TT -7.9 -22.2  AC/TG -8.4 -22.4  AG/TC -7.8 -21  AT/TA -7.2 -20.4
+    CA/GT -8.5 -22.7  CC/GG -8 -19.9  CG/GC -10.6 -27.2  CT/GA -7.8 -21
+    GA/CT -8.2 -22.2  GC/CG -9.8 -24.4  GG/CC -8 -19.9  GT/CA -8.4 -22.4
+    TA/AT -7.2 -21.3  TC/AG -8.2 -22.2  TG/AC -8.5 -22.7  TT/AA -7.9 -22.2
+    AA/AT 4.7 12.9  AA/CT 7.6 20.2  AA/GT 3 7.4  AA/TA 1.2 1.7
+    AA/TC 2.3 4.6  AA/TG -0.6 -2.3  AC/AG -2.9 -9.8  AC/CG -0.7 -3.8
+    AC/GG 0.5 3.2  AC/TA 5.3 14.6  AC/TC 0 -4.4  AC/TT 0.7 0.2
+    AG/AC -0.9 -4.2  AG/CC 0.6 -0.6  AG/GC -4 -13.2  AG/TA -0.7 -2.3
+    AG/TG -3.1 -9.5  AG/TT 1 0.9  AT/AA 1.2 1.7  AT/CA 5.3 14.6
+    AT/GA -0.7 -2.3  AT/TC -1.2 -6.2  AT/TG -2.5 -8.3  AT/TT -2.7 -10.8
+    CA/AT 3.4 8  CA/CT 6.1 16.4  CA/GA -0.9 -4.2  CA/GC 1.9 3.7
+    CA/GG -0.7 -2.3  CA/TT 1 0.7  CC/AG 5.2 14.2  CC/CG 3.6 8.9
+    CC/GA 0.6 -0.6  CC/GC -1.5 -7.2  CC/GT -0.8 -4.5  CC/TG 5.2 13.5
+    CG/AC 1.9 3.7  CG/CC -1.5 -7.2  CG/GA -4 -13.2  CG/GG -4.9 -15.3
+    CG/GT -4.1 -11.7  CG/TC -1.5 -6.1  CT/AA 2.3 4.6  CT/CA 0 -4.4
+    CT/GC -1.5 -6.1  CT/GG -2.8 -8  CT/GT -5 -15.8  CT/TA -1.2 -6.2
+    GA/AT 0.7 0.7  GA/CA -2.9 -9.8  GA/CC 5.2 14.2  GA/CG -0.6 -1
+    GA/GT 1.6 3.6  GA/TT -1.3 -5.3  GC/AG -0.6 -1  GC/CA -0.7 -3.8
+    GC/CC 3.6 8.9  GC/CT 2.3 5.4  GC/GG -6 -15.8  GC/TG -4.4 -12.3
+    GG/AC -0.7 -2.3  GG/CA 0.5 3.2  GG/CG -6 -15.8  GG/CT 3.3 10.4
+    GG/GC -4.9 -15.3  GG/TC -2.8 -8  GT/AA -0.6 -2.3  GT/CC 5.2 13.5
+    GT/CG -4.4 -12.3  GT/CT -2.2 -8.4  GT/GA -3.1 -9.5  GT/TA -2.5 -8.3
+    TA/AA 4.7 12.9  TA/AC 3.4 8  TA/AG 0.7 0.7  TA/CT 1.2 0.7
+    TA/GT -0.1 -1.7  TA/TT 0.2 -1.5  TC/AA 7.6 20.2  TC/AC 6.1 16.4
+    TC/AT 1.2 0.7  TC/CG 2.3 5.4  TC/GG 3.3 10.4  TC/TG -2.2 -8.4
+    TG/AA 3 7.4  TG/AG 1.6 3.6  TG/AT -0.1 -1.7  TG/CC -0.8 -4.5
+    TG/GC -4.1 -11.7  TG/TC -5 -15.8  TT/AC 1 0.7  TT/AG -1.3 -5.3
+    TT/AT 0.2 -1.5  TT/CA 0.7 0.2  TT/GA 1 0.9  TT/TA -2.7 -10.8
+"""
+
+
+def _parse_nn(text):
+    vals = text.split()
+    tab = {vals[i]: (float(vals[i + 1]), float(vals[i + 2]))
+           for i in range(0, len(vals), 3)}
+    wc = {k: v for k, v in tab.items()
+          if k[3] == k[0].translate(_COMP) and k[4] == k[1].translate(_COMP)}
+    mm = {k: v for k, v in tab.items() if k not in wc}
+    return wc, mm
+
+
 #: Median observed CTCE peak pattern, Homo1 -> last heteroduplex, 27
 #: fragments (Ekstrøm, Bjørheim & Thilly 2007 BMC Genet 8:54).
 EMPIRICAL_PATTERN = [0.0, 0.27, 0.82, 1.0]
@@ -109,6 +180,14 @@ MODEL = ("varmelt hetmelt v1: Blake-Delcourt/Blossey-Carlon stacks "
          "mismatch, ddG fitted on KRAS exon 1 CTCE (Bjorheim et al. 2003); "
          "elution order by Tm at the variant base; spacing prior from "
          "Ekstrom, Bjorheim & Thilly 2007 BMC Genet 8:54 (27 fragments)")
+MODEL_NN = ("varmelt hetmelt v1: Blake-Delcourt/Blossey-Carlon stacks "
+            "(varmelt.reference); heteroduplex = geometric mean of the "
+            "homoduplex stacks, each stack next to the mismatch penalised "
+            "by ddH - T ddS = NN(mismatch stack) - mean NN(Watson-Crick "
+            "stacks) from the SantaLucia-lab tables (Allawi & SantaLucia "
+            "1997-98, Peyret et al. 1999, SantaLucia & Hicks 2004; 1 M "
+            "NaCl, via primer3's tables); elution order by Tm at the "
+            "variant base")
 
 RCAL = 1.987          # cal/(mol K)
 DOMAIN_TOL = 1.0      # deg C: bases within this of the site Tm form its domain
@@ -116,6 +195,10 @@ LOW_DOMAIN_TOL = 1.5  # deg C above the 10th percentile = "lowest domain"
 TIE_TOL = 0.1         # deg C: homoduplexes closer than this may co-migrate
 
 _COMP = str.maketrans("ACGT", "TGCA")
+
+#: Watson-Crick / single-mismatch NN stacks, ``{"XY/ZW": (dH, dS)}``.
+NN_WC, NN_MM = _parse_nn(_NN_TABLE)
+T_NN_REF = 310.15     # K: the reported santalucia-nn ddG is at 37 deg C
 
 
 def _rc(seq: str) -> str:
@@ -165,21 +248,86 @@ def _homo_profile(seq: str, na: float):
     return tuple(R.calc_tm_profile(seq, Na=na))
 
 
+def _stack_terms(ddg):
+    """Per-stack mismatch terms ``((ddH, ddS), (ddH, ddS))`` (kcal/mol,
+    cal/(K mol)) for the stacks left and right of the mismatch.  A plain
+    number is the kras-fit penalty, split evenly and temperature-free."""
+    if isinstance(ddg, (int, float)):
+        half = (float(ddg) / 2.0, 0.0)
+        return (half, half)
+    return tuple((float(h), float(s)) for h, s in ddg)
+
+
+def nn_stack_terms(seq_x: str, seq_y: str, v: int):
+    """santalucia-nn mismatch terms of the X-top / Y-bottom heteroduplex
+    (mismatch at 0-based *v*): for the stack left and right of it,
+    ``ddH = dH(mismatch stack) - (dH(WC stack of X) + dH(WC stack of Y))/2``
+    and the same for dS, from :data:`NN_MM` / :data:`NN_WC`.  The mean of
+    the two Watson-Crick stacks is subtracted because hetmelt starts from
+    the geometric mean of the two homoduplex stacks; a missing neighbour
+    (mismatch at a fragment end) gives ``(0, 0)``."""
+    x, y = seq_x[v], seq_y[v]
+    b = y.translate(_COMP)                 # bottom-strand base opposite x
+    out = []
+    if v >= 1:
+        lft = seq_x[v - 1]
+        lc = lft.translate(_COMP)
+        mm = NN_MM[f"{lft}{x}/{lc}{b}"]
+        wx = NN_WC[f"{lft}{x}/{lc}{x.translate(_COMP)}"]
+        wy = NN_WC[f"{lft}{y}/{lc}{b}"]
+        out.append((mm[0] - (wx[0] + wy[0]) / 2.0,
+                    mm[1] - (wx[1] + wy[1]) / 2.0))
+    else:
+        out.append((0.0, 0.0))
+    if v + 1 < len(seq_x):
+        rgt = seq_x[v + 1]
+        rc_ = rgt.translate(_COMP)
+        mm = NN_MM[f"{x}{rgt}/{b}{rc_}"]
+        wx = NN_WC[f"{x}{rgt}/{x.translate(_COMP)}{rc_}"]
+        wy = NN_WC[f"{y}{rgt}/{b}{rc_}"]
+        out.append((mm[0] - (wx[0] + wy[0]) / 2.0,
+                    mm[1] - (wx[1] + wy[1]) / 2.0))
+    else:
+        out.append((0.0, 0.0))
+    return tuple(out)
+
+
+def stack_ddg(terms, t_k: float = T_NN_REF) -> float:
+    """Total mismatch penalty (kcal/mol) of per-stack *terms* at *t_k*."""
+    return sum(h - t_k * s / 1000.0 for h, s in _stack_terms(terms))
+
+
+def _mismatch_terms(seq_x, seq_y, v, mm, params):
+    """``(terms, reported ddG)`` for one heteroduplex."""
+    if params == "santalucia-nn":
+        terms = nn_stack_terms(seq_x, seq_y, v)
+        return terms, round(stack_ddg(terms), 3)
+    if params != "kras-fit":
+        raise ValueError(f"mismatch_params must be one of "
+                         f"{', '.join(MISMATCH_PARAMS)}, not {params!r}")
+    return DDG[mm], DDG[mm]
+
+
 @functools.lru_cache(maxsize=512)
-def _het_profile(seq_x: str, seq_y: str, v: int, ddg: float, na: float):
+def _het_profile(seq_x: str, seq_y: str, v: int, ddg, na: float):
     """Per-base Tm of the X-top / Y-bottom heteroduplex, mismatch at 0-based
-    *v*.  Only the two homoduplex stacks enter, so X/Y order is symmetric
-    apart from *ddg*."""
+    *v*.  *ddg* is a number (kras-fit: split evenly over the two stacks) or
+    per-stack ``((ddH, ddS), (ddH, ddS))`` terms (santalucia-nn), which add
+    ``ddH - T*ddS`` to the free energy of the stack left / right of the
+    mismatch at every scan temperature T."""
     n = len(seq_x)
     kx = R._stack_keys(seq_x)
     ky = R._stack_keys(seq_y)
-    sites = [k for k in (v + 1, v + 2) if 2 <= k <= n]   # stacks (v-1,v),(v,v+1)
+    terms = _stack_terms(ddg)
+    sites = [(k, t) for k, t in zip((v + 1, v + 2), terms)
+             if 2 <= k <= n]                 # stacks (v-1,v),(v,v+1)
 
     def weights(t_k):
         sx, _ = R._s_nn(kx, t_k, na)
         sy, _ = R._s_nn(ky, t_k, na)
-        pen = math.exp(-1000.0 * ddg / (2.0 * RCAL * t_k))
-        for k in sites:
+        for k, (dh, ds) in sites:
+            pen = math.exp(-1000.0 * (dh - t_k * ds / 1000.0)
+                           / (RCAL * t_k))
             sx[k] = math.sqrt(sx[k] * sy[k]) * pen
         s_rl = [0.0] * (n + 2)
         for i in range(2, n + 1):
@@ -187,6 +335,37 @@ def _het_profile(seq_x: str, seq_y: str, v: int, ddg: float, na: float):
         return sx, s_rl
 
     return tuple(R._scan_profile(n, weights))
+
+
+@functools.lru_cache(maxsize=128)
+def _het_pair_profiles(frag_x, frag_y, v, na, params):
+    out = []
+    for top, oth in ((frag_x, frag_y), (frag_y, frag_x)):
+        t, b = top[v], oth[v].translate(_COMP)
+        mm = mismatch_type(t, b)
+        terms, ddg = _mismatch_terms(top, oth, v, mm, params)
+        out.append({"label": f"{t}\u00b7{b}", "top": t, "bottom": b,
+                    "mismatch": mm, "ddg": ddg,
+                    "profile": _het_profile(top, oth, v, terms, na)})
+    return tuple(out)
+
+
+def heteroduplex_profiles(frag_x: str, frag_y: str, na: float = 0.013,
+                          mismatch_params: str = DEFAULT_MISMATCH_PARAMS):
+    """Per-base melting maps of the two heteroduplexes of a clamped SNV
+    fragment pair (same length, one differing base), for plotting next to
+    the homoduplex maps.  Returns two dicts ``label`` ("G\u00b7T": top base
+    of *frag_x* first), ``top``, ``bottom``, ``mismatch``, ``ddg`` and
+    ``profile`` (tuple of deg C, one per fragment base); ``[]`` for an
+    indel or identical sequences.  Memoised per (fragments, Na, params)."""
+    fx, fy = frag_x.upper(), frag_y.upper()
+    if len(fx) != len(fy):
+        return []
+    diff = [k for k in range(len(fx)) if fx[k] != fy[k]]
+    if len(diff) != 1:
+        return []
+    return [dict(d) for d in _het_pair_profiles(fx, fy, diff[0], float(na),
+                                                mismatch_params)]
 
 
 def _domain(prof, v, tol=DOMAIN_TOL):
@@ -220,11 +399,14 @@ def _diff(wt: str, mut: str):
 
 
 def predict_pair(wt: str, mut: str, clamp_seq: str = DEFAULT_CLAMP,
-                 clamp_side="5'", na: float = 0.013) -> dict:
+                 clamp_side="5'", na: float = 0.013,
+                 mismatch_params: str = DEFAULT_MISMATCH_PARAMS) -> dict:
     """Predicted CTCE peaks for a wildtype/mutant amplicon pair (both
     5'->3', without clamp).  A same-length pair differing at one base is an
     SNV and gets all four species; anything else gets the homoduplex order
-    only.  See the module docstring for the returned keys."""
+    only.  *mismatch_params* picks the heteroduplex mismatch parameters
+    (:data:`MISMATCH_PARAMS`).  See the module docstring for the returned
+    keys."""
     wt = _clean(wt, "wildtype amplicon")
     mut = _clean(mut, "mutant amplicon")
     if wt == mut:
@@ -232,20 +414,25 @@ def predict_pair(wt: str, mut: str, clamp_seq: str = DEFAULT_CLAMP,
     side = norm_clamp_side(clamp_side)
     clamp = _clean(clamp_seq, "clamp sequence") if (side and clamp_seq) \
         else ""
-    return _predict(wt, mut, clamp, side, float(na))
+    if mismatch_params not in MISMATCH_PARAMS:
+        raise ValueError(f"mismatch_params must be one of "
+                         f"{', '.join(MISMATCH_PARAMS)}, not "
+                         f"{mismatch_params!r}")
+    return _predict(wt, mut, clamp, side, float(na), mismatch_params)
 
 
 @functools.lru_cache(maxsize=256)
-def _predict_cached(wt, mut, clamp, side, na):
-    return _predict_uncached(wt, mut, clamp, side, na)
+def _predict_cached(wt, mut, clamp, side, na, params=DEFAULT_MISMATCH_PARAMS):
+    return _predict_uncached(wt, mut, clamp, side, na, params)
 
 
-def _predict(wt, mut, clamp, side, na):
+def _predict(wt, mut, clamp, side, na, params=DEFAULT_MISMATCH_PARAMS):
     import copy
-    return copy.deepcopy(_predict_cached(wt, mut, clamp, side, na))
+    return copy.deepcopy(_predict_cached(wt, mut, clamp, side, na, params))
 
 
-def _predict_uncached(wt, mut, clamp, side, na):
+def _predict_uncached(wt, mut, clamp, side, na,
+                      params=DEFAULT_MISMATCH_PARAMS):
     i, ref, alt = _diff(wt, mut)
     snv = len(wt) == len(mut) and len(ref) == 1 and len(alt) == 1
     fx, off = attach_clamp(wt, clamp, side)
@@ -280,14 +467,14 @@ def _predict_uncached(wt, mut, clamp, side, na):
                                          (alt, ref, fy, fx)):
             bottom = other.translate(_COMP)
             mm = mismatch_type(top, bottom)
-            ddg = DDG[mm]
-            ph = _het_profile(s_top, s_bot, v, ddg, na)
+            terms, ddg = _mismatch_terms(s_top, s_bot, v, mm, params)
+            ph = _het_profile(s_top, s_bot, v, terms, na)
             species.append(
                 {"kind": "heteroduplex", "allele": None,
                  "label": f"{top}\u00b7{bottom}", "top": top,
                  "bottom": bottom, "mismatch": mm, "ddg": ddg,
                  "tm_site": ph[v], "tm_domain": dom_mean(ph)})
-            if mm in PLACEHOLDER_DDG:
+            if mm in PLACEHOLDER_DDG and params == "kras-fit":
                 flags["placeholder_ddg"] = True
         if flags["placeholder_ddg"]:
             warnings.append(
@@ -364,14 +551,16 @@ def _predict_uncached(wt, mut, clamp, side, na):
         "warnings": warnings,
         "na": na,
         "measure": "site",
-        "model": MODEL,
+        "mismatch_params": params,
+        "model": MODEL if params == "kras-fit" else MODEL_NN,
         "model_version": MODEL_VERSION,
     }
 
 
 def predict_peaks(amplicon: str, pos: int, alt: str,
                   clamp_seq: str = DEFAULT_CLAMP, clamp_side="5'",
-                  na: float = 0.013) -> dict:
+                  na: float = 0.013,
+                  mismatch_params: str = DEFAULT_MISMATCH_PARAMS) -> dict:
     """Predicted CTCE peaks for the variant *alt* at 1-based *pos* of
     *amplicon* (top strand 5'->3', without clamp).
 
@@ -393,7 +582,7 @@ def predict_peaks(amplicon: str, pos: int, alt: str,
         raise ValueError(f"alt {a} equals the amplicon base at pos {pos}")
     mut = amp[:pos - 1] + a + amp[pos:]
     out = predict_pair(amp, mut, clamp_seq=clamp_seq, clamp_side=clamp_side,
-                       na=na)
+                       na=na, mismatch_params=mismatch_params)
     out["variant"].update({"pos": pos, "ref": amp[pos - 1], "alt": a or "-"})
     return out
 
@@ -410,7 +599,8 @@ def format_table(pred: dict) -> str:
     fr = pred["fragment"]
     lines = [f"variant {v['ref']}>{v['alt']} at amplicon base {v['pos']} "
              f"({v['type']}); fragment {fr['length']} bp, clamp "
-             f"{fr['clamp_side'] or 'none'}, Na {pred['na']} M",
+             f"{fr['clamp_side'] or 'none'}, Na {pred['na']} M, mismatch "
+             f"params {pred.get('mismatch_params', 'kras-fit')}",
              f"{'#':>2}  {'name':<8} {'label':<8} {'Tm site':>8} "
              f"{'Tm dom':>8} {'model':>6} {'typical':>7}"]
     emp = pred["pattern_empirical"] or []

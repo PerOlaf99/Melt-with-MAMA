@@ -14,7 +14,10 @@ under the wildtype clamp (and the delta band only compares amplicon bases)
 so a deletion/insertion can never spill phantoms into the grey clamp tail.
 
 Each item gets its own colour (wildtype solid, mutant dashed) and a legend
-shows which line belongs to which amplicon.  There are no primer or
+shows which line belongs to which amplicon.  A pair dataset may carry
+``het``: the two heteroduplex melting maps (:mod:`varmelt.hetmelt`), drawn
+in the pair's colour, dotted and dash-dotted (:data:`HET_STYLES`), with their
+predicted CTCE peak number in the legend.  There are no primer or
 mutation markers.  The view can be zoomed with the wheel or the +/- /
 Reset actions, with a drag box, and panned by shift/middle-dragging
 (double click resets).
@@ -32,6 +35,9 @@ PALETTE = ["#1f77b4", "#d62728", "#2ca02c", "#9467bd", "#ff7f0e",
 # matter how many wildtype items share the chart, so "red dashed" reads
 # as "the variant" at a glance.
 MUTANT_COLOR = "#d41a1a"
+
+# line styles of a pair's two heteroduplex curves (first = wt top strand)
+HET_STYLES = (Qt.DotLine, Qt.DashDotLine)
 
 # ---------------------------------------------------------------- chart skin
 # All non-data paint colours live here so the chart can follow the app theme
@@ -94,6 +100,7 @@ class MeltChart(QWidget):
         self._pad_t, self._pad_b = 14, 30
         self._legend_mode = "inside"
         self._legend_texts = []
+        self._het_count = 0          # heteroduplex curves drawn last paint
 
     # --------------------------------------------------------- data input - #
     def set_datasets(self, datasets):
@@ -132,6 +139,22 @@ class MeltChart(QWidget):
                 entries.append((MUTANT_COLOR, False,
                                 f"{lead}mutant  \u0394area {area:.0f} "
                                 f"\u00b0C\u00b7bp", d.get("name")))
+            hets = d.get("het") or []
+            if hets and d.get("paired"):
+                num = d.get("num")
+                lead = f"{num}  " if num is not None else ""
+                for k, h in enumerate(hets):
+                    peak = h.get("peak")
+                    tail = f"  (peak {peak})" if peak else ""
+                    entries.append((d["color"],
+                                    HET_STYLES[k % len(HET_STYLES)],
+                                    f"{lead}het {h['label']}{tail}",
+                                    d.get("name")))
+                if hets[0].get("order"):
+                    # text-only row: the predicted elution order
+                    entries.append((None, True,
+                                    f"{lead}CTCE order: {hets[0]['order']}",
+                                    d.get("name")))
         return entries
 
     def _legend_box_width(self, fm, entries) -> int:
@@ -157,7 +180,9 @@ class MeltChart(QWidget):
                 shift = float(d.get("alt_shift", 0) or 0)
             xs.append((min(0.0, shift),
                        max(len(ref), len(alt) + shift)))
-            for t in list(ref) + list(alt):
+            hets = [t for h in (d.get("het") or [])
+                    for t in (h.get("profile") or [])]
+            for t in list(ref) + list(alt) + hets:
                 if t is not None and not math.isnan(t):
                     ys.append(float(t))
         self._data_x0, self._data_x1 = 0.0, max((b for _, b in xs),
@@ -247,10 +272,13 @@ class MeltChart(QWidget):
 
     # -- drawing helpers --------------------------------------------------- #
     def _draw_polyline(self, qp, points, color, width, dash=False):
+        """*dash*: ``True`` = dashed, or an explicit ``Qt.PenStyle``."""
         pen = QPen(QColor(color))
         pen.setWidthF(width)
-        if dash:
+        if dash is True:
             pen.setStyle(Qt.DashLine)
+        elif dash:
+            pen.setStyle(dash)
         qp.setPen(pen)
         seg = []
         for x, y in points:
@@ -344,13 +372,16 @@ class MeltChart(QWidget):
             sx = x0 - bw + padx
             qp.setPen(Qt.NoPen)
             qp.setBrush(Qt.NoBrush)
-            pen = QPen(QColor(color))
-            pen.setWidthF(1.6)
-            if not solid:
-                pen.setStyle(Qt.DashLine)
-            qp.setPen(pen)
-            qp.drawLine(int(sx), int(y - fm.ascent() / 2),
-                        int(sx + sw), int(y - fm.ascent() / 2))
+            if color is not None:          # None: a text-only row
+                pen = QPen(QColor(color))
+                pen.setWidthF(1.6)
+                if solid is False:
+                    pen.setStyle(Qt.DashLine)
+                elif solid is not True:
+                    pen.setStyle(solid)    # an explicit Qt.PenStyle
+                qp.setPen(pen)
+                qp.drawLine(int(sx), int(y - fm.ascent() / 2),
+                            int(sx + sw), int(y - fm.ascent() / 2))
             qp.setPen(QColor(_CHART_CUR["legend_text"]))
             qp.drawText(int(sx + sw + 5), int(y - fm.ascent()),
                         fm.horizontalAdvance(text) + 4, fm.height(),
@@ -383,6 +414,7 @@ class MeltChart(QWidget):
 
         self._legend_lines = 0
         self._delta_count = 0
+        self._het_count = 0
         span_x = self._data_x1 - self._data_x0
 
         # clip every band and curve to the plot box so zoomed/panned views
@@ -439,6 +471,15 @@ class MeltChart(QWidget):
                 pts = [(self._x(self.substrate_x(d, i) + alt_shift, plot_w),
                         self._y(t, plot_h)) for i, t in enumerate(alt)]
                 self._draw_polyline(qp, pts, MUTANT_COLOR, 1.2, dash=True)
+            # heteroduplex maps (same fragment, same x as the wildtype)
+            if d.get("paired"):
+                for k, het in enumerate(d.get("het") or []):
+                    pts = [(self._x(self.substrate_x(d, i), plot_w),
+                            self._y(t, plot_h))
+                           for i, t in enumerate(het.get("profile") or [])]
+                    self._draw_polyline(qp, pts, color, 1.3,
+                                        dash=HET_STYLES[k % len(HET_STYLES)])
+                    self._het_count += 1
         qp.restore()
 
         # axes: y grid + labels, x grid labelled with physical base numbers
