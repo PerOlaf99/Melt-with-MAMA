@@ -32,7 +32,7 @@ HRM analysis package.
 <p>New to MAMA?  Start with <b>Examples &rarr; MAMA: BRAF V600E, with
 explanation</b>.</p>
 
-<p><b>Contents:</b> <a href="#workflow">1. Typical workflow</a> &middot; <a href="#list">2. The amplicon list</a> &middot; <a href="#fragment">3. Fragment design (CTCE)</a> &middot; <a href="#mama">4. MAMA assay design</a> &middot; <a href="#tiling">5. Tiling-walk of a long template</a> &middot; <a href="#chart">6. Reading the melt chart</a> &middot; <a href="#score">7. Score (0–100)</a> &middot; <a href="#examples">8. Examples</a> &middot; <a href="#files">9. Files and keyboard shortcuts</a> &middot; <a href="#refs">10. Background and references</a></p>
+<p><b>Contents:</b> <a href="#workflow">1. Typical workflow</a> &middot; <a href="#list">2. The amplicon list</a> &middot; <a href="#fragment">3. Fragment design (CTCE)</a> &middot; <a href="#mama">4. MAMA assay design</a> &middot; <a href="#tiling">5. Tiling-walk of a long template</a> &middot; <a href="#chart">6. Reading the melt chart</a> &middot; <a href="#peaks">7. Predicted CTCE peaks</a> &middot; <a href="#score">8. Score (0–100)</a> &middot; <a href="#examples">9. Examples</a> &middot; <a href="#files">10. Files and keyboard shortcuts</a> &middot; <a href="#refs">11. Background and references</a></p>
 <h3><a name="workflow"></a>1. Typical workflow</h3>
 <ol>
 <li>Add a sequence with <b>+ sequence</b> or a wildtype/mutant pair with
@@ -239,7 +239,47 @@ windows are cut shorter, monotonic with temperature.
     double-click or Reset to show all.</li>
 </ul>
 
-<h3><a name="score"></a>7. Score (0–100)</h3>
+<h3><a name="peaks"></a>7. Predicted CTCE peaks</h3>
+<p>
+For a wt/mut pair the info panel adds a line such as
+<i>Predicted CTCE peaks: 1 G/G &middot; 2 A/A &middot; 3 G&middot;T &middot;
+4 A&middot;C</i>: the four species a heterozygous sample (or a re-annealed
+wt + mutant mix) gives in CTCE, in predicted elution order.
+</p>
+<ul>
+<li><b>What is predicted</b> &mdash; the <b>order and identity</b> of the
+    peaks.  The more stable duplex runs first: the homoduplex with the higher
+    Tm at the variant base is Homo1, and of the two heteroduplexes the G&middot;T
+    (or G&middot;A) one comes first.  In the 27 fragments of Ekstr&oslash;m,
+    Bj&oslash;rheim &amp; Thilly 2007 this heteroduplex order was right in
+    27/27.</li>
+<li><b>What is not predicted</b> &mdash; the <b>spacing in minutes</b>.  Across
+    fragments the observed gaps do not follow the calculated &Delta;Tm; the
+    median observed pattern, Homo1 &rarr; last heteroduplex, is
+    <b>0 / 0.27 / 0.82 / 1</b> (27 fragments, 2007; 0 / 0.19 / 0.78 / 1 in
+    the 2006 set) and is the better guide.  The pattern also moves with the
+    run temperature.</li>
+<li><b>Model</b> &mdash; MeltScope's melting model on the clamped fragment;
+    in a heteroduplex the two stacks beside the mismatch are the geometric
+    mean of the homoduplex stacks with a mismatch penalty per mismatch type
+    fitted on KRAS exon 1 CTCE data (Bj&oslash;rheim et al. 2003):
+    G&middot;A 2.61, G&middot;T 3.21, G&middot;G 3.53, A&middot;C 3.75,
+    C&middot;T 4.25, C&middot;C 4.68 kcal/mol.  A&middot;A and T&middot;T
+    (A&harr;T SNPs) have no data and use a placeholder.</li>
+<li><b>Conventions</b> &mdash; <code>G/G</code> is a homoduplex of the G
+    allele; <code>G&middot;T</code> is a heteroduplex with G on the top strand
+    (the forward-primer strand as pasted) and T on the bottom strand.</li>
+<li><b>Warnings</b> &mdash; shown in orange: the variant is not in the
+    lowest-melting domain (such fragments fitted worst), the two homoduplexes
+    are within 0.1 &deg;C (may co-migrate), A&harr;T SNP placeholder, or an
+    indel (homoduplex order only; heteroduplexes not modelled).</li>
+<li>The same prediction is available headless for other programs (e.g.
+    Limoncello): <code>python -m varmelt.peaks --amplicon SEQ --pos N --alt B
+    --json</code>, or <code>--wt/--mut</code>, or <code>--rsid RS --fwd
+    PRIMER --rev PRIMER --genome hg38</code>.</li>
+</ul>
+
+<h3><a name="score"></a>8. Score (0–100)</h3>
 <p>
 Dip-free shape, resolvable WT/mut difference, primer Tm near optimum,
 short fragment, and dbSNP-free 3′ ends. Higher is better for CTCE-oriented design;
@@ -252,7 +292,7 @@ Tm in range and a short product; &minus;40 when the in-silico PCR does not
 give the expected products.
 </p>
 
-<h3><a name="examples"></a>8. Examples</h3>
+<h3><a name="examples"></a>9. Examples</h3>
 <ul>
 <li><b>BRAF 127 bp flat vs sloped</b> &mdash; the same amplicon with the GC
     clamp on either end: a flat melting plateau versus a clean slope.</li>
@@ -266,7 +306,7 @@ give the expected products.
     read the two reactions and the in-silico check.</li>
 </ul>
 
-<h3><a name="files"></a>9. Files and keyboard shortcuts</h3>
+<h3><a name="files"></a>10. Files and keyboard shortcuts</h3>
 <table cellpadding="3">
 <tr><td>Project</td><td><code>*.varmelt.json</code></td>
     <td>File &rarr; New / Open… / Save / Save As…</td></tr>
@@ -288,7 +328,7 @@ Ctrl+D fragment design, Ctrl+M MAMA design, Ctrl+T fragment tiling,
 F1 this manual, Ctrl+Q quit.
 </p>
 
-<h3><a name="refs"></a>10. Background and references</h3>
+<h3><a name="refs"></a>11. Background and references</h3>
 <p>
 CTCE was developed by Per Olaf Ekstr&oslash;m and colleagues at the Norwegian
 Radium Hospital (Oslo University Hospital) with William G. Thilly (MIT).
@@ -303,6 +343,10 @@ the melt maps in MeltScope are for.
     pangenomic scanning for unknown point mutations in exonic sequences:
     cycling temperature capillary electrophoresis (CTCE). <i>BMC Genet</i>
     2007;8:54. doi:10.1186/1471-2156-8-54</li>
+<li>Bj&oslash;rheim J et al. 2003, KRAS exon 1 mutants by CTCE &mdash;
+    source of the heteroduplex mismatch penalties (predicted CTCE peaks).
+    Ekstr&oslash;m PO, Bj&oslash;rheim J 2006 (sieving matrices; 4-peak
+    positions of 22 fragments) &mdash; the 2006 spacing pattern.</li>
 <li>Ekstr&oslash;m PO, Warren DJ, Thilly WG. Separation principles of cycling
     temperature capillary electrophoresis. <i>Electrophoresis</i> 2012.
     doi:10.1002/elps.201100550</li>

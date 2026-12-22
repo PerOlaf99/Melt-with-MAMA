@@ -1,0 +1,9 @@
+{
+ "_note": "KRAS exon 1 CTCE fragment of Bjorheim et al. 2003 (primers ATGACTGAATATAAACTTGTG / CCTCTATTGTTGGATCATATTC, 40-nt clamp on the reverse primer). Amplicon 5'->3' on the coding strand, without the clamp; codon 12 = bases 34-36 (GGT).",
+ "fwd": "ATGACTGAATATAAACTTGTG",
+ "rev": "CCTCTATTGTTGGATCATATTC",
+ "clamp_side": "3'",
+ "clamp40": "CGCCCGCCGCGCCCCGCGCCCGTCCCGCCGCCCCCGCCCG",
+ "amplicon": "ATGACTGAATATAAACTTGTGGTAGTTGGAGCTGGTGGCGTAGGCAAGAGTGCCTTGACGATACAGCTAATTCAGAATCATTTTGTGGACGAATATGATCCAACAATAGAGG",
+ "codon12_first": 34
+}

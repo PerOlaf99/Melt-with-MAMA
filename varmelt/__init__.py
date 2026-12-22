@@ -11,6 +11,8 @@ mama      : MAMA allele-specific assays (SNPs, deletions, insertions)
             with a GC-tail labelling site on the common primer
 inpcr     : local in-silico PCR specificity scan (no external service)
 report    : HTML / TSV / SVG output
+hetmelt   : heteroduplex melting; predicted CTCE peak order
+peaks     : CLI for hetmelt (python -m varmelt.peaks, JSON for Limoncello)
 cli       : command-line entry point
 """
 

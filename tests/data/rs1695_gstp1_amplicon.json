@@ -1,0 +1,15 @@
+{
+ "_note": "GSTP1 rs1695 (A>G, I105V) CTCE assay of Ekstrom & Bjorheim 2006 (fragment #5, listed there as rs947894, merged into rs1695). Amplicon = hg38 chr11:67585131-67585306 (+ strand) between the primers, without the GC clamp; clamp on the forward primer. Stored so tests run offline.",
+ "rsid": "rs1695",
+ "genome": "hg38",
+ "chrom": "chr11",
+ "genomic_pos": 67585218,
+ "strand": "+",
+ "fwd": "ACCCCAGGGCTCTATGGGAA",
+ "rev": "TGAGGGCACAAGAAGCCCCT",
+ "clamp_side": "5'",
+ "amplicon": "ACCCCAGGGCTCTATGGGAAGGACCAGCAGGAGGCAGCCCTGGTGGACATGGTGAATGACGGCGTGGAGGACCTCCGCTGCAAATACATCTCCCTCATCTACACCAACTATGTGAGCATCTGCACCAGGGTTGGGCACTGGGGGCTGAACAAAGAAAGGGGCTTCTTGTGCCCTCA",
+ "pos": 88,
+ "ref": "A",
+ "alt": "G"
+}

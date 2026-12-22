@@ -340,6 +340,50 @@ Output files per variant:
 - `<chrom>_<pos>_<ref>_<alt>.tsv`         — primer pairs TSV
 - `<chrom>_<pos>_<ref>_<alt>.profile.tsv` — per-base ref/alt melting map
 
+## Predicted CTCE peaks (homo- and heteroduplex order)
+
+A heterozygous sample gives four CTCE peaks: two homoduplexes and two
+heteroduplexes.  `varmelt/hetmelt.py` predicts **which peak is which and in
+what order they elute**; the GUI shows it in the info panel of a wt/mut pair
+(e.g. `Predicted CTCE peaks: 1 G/G · 2 A/A · 3 G·T · 4 A·C`).
+
+- **Predicted:** order and identity.  The most stable duplex elutes first,
+  ranked by the local Tm at the variant base (`tm_site`; the domain mean
+  `tm_domain` is reported too).  Heteroduplexes use MeltScope's melting
+  model with the two stacks beside the mismatch replaced by the geometric
+  mean of the homoduplex stacks times `exp(-ΔΔG/2RT)`; ΔΔG per mismatch type
+  was fitted on KRAS exon 1 CTCE data (Bjørheim et al. 2003): G·A 2.61,
+  G·T 3.21, G·G 3.53, A·C 3.75, C·T 4.25, C·C 4.68 kcal/mol (A·A / T·T: no
+  data, placeholder 4.0, flagged).  In the 27 fragments of Ekstrøm, Bjørheim
+  & Thilly 2007 (BMC Genet 8:54) the G·T / A·G heteroduplex came first in
+  27/27, as predicted.
+- **Not predicted:** spacing in minutes.  Across fragments the gaps do not
+  follow the calculated ΔTm; use the median observed pattern
+  **0 / 0.27 / 0.82 / 1** (Homo1 → last heteroduplex, 2007, 27 fragments;
+  0 / 0.185 / 0.775 / 1 in the 2006 set).  `pattern_model` (linear in
+  `tm_site`) is given for reference only.
+- **Conventions:** `pos` is 1-based in the amplicon (top strand = forward
+  primer strand, 5'→3', without clamp).  `G/G` = homoduplex of allele G;
+  `G·T` = heteroduplex with G on the top strand and T on the bottom strand.
+  A clamp on the 3' side (reverse primer) is attached as the reverse
+  complement of the clamp oligo.  Indels get the homoduplex order only.
+- **Warnings:** variant not in the lowest-melting domain, homoduplexes
+  within 0.1 °C (may co-migrate), A↔T placeholder, indel.
+
+Headless (stable JSON keys, documented in `varmelt/hetmelt.py`; this is what
+Limoncello calls):
+
+```bash
+.venv/bin/python -m varmelt.peaks --amplicon SEQ --pos 88 --alt G --json
+.venv/bin/python -m varmelt.peaks --wt WTSEQ --mut MUTSEQ --clamp-side 3
+.venv/bin/python -m varmelt.peaks --rsid rs1695 --fwd ACCCCAGGGCTCTATGGGAA \
+        --rev TGAGGGCACAAGAAGCCCCT --genome hg38 --json
+```
+
+Options: `--clamp-side 5|3|none` (default 5), `--clamp-seq` (default the
+42-nt clamp), `--na` (default 0.013).  Errors exit with code 1 and a message
+on stderr.
+
 ## Model notes
 
 The melting core is a faithful port of the original Perl `DNAMelting`
@@ -390,6 +434,7 @@ results and what is left to do.
 .venv/bin/python tests/test_inpcr.py     # seed-and-extend / specificity scan
 .venv/bin/python tests/test_sequence.py  # pasted-amplicon (primers + profiles)
 .venv/bin/python tests/test_tiling.py    # tiling walk / primer protection / wrap
+.venv/bin/python -m pytest tests/test_hetmelt.py  # predicted CTCE peaks
 QT_QPA_PLATFORM=offscreen .venv/bin/python tests/test_gui.py   # desktop GUI
 ```
 

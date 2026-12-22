@@ -1552,3 +1552,39 @@ if __name__ == "__main__":
     print("\n" + ("ALL GUI TESTS PASSED" if failures == 0
                   else f"{failures} FAILURE(S)"))
     sys.exit(1 if failures else 0)
+
+def test_info_panel_predicted_ctce_peaks():
+    """A wt/mut pair shows the predicted CTCE peak order (hetmelt) in the
+    info panel; a single sequence does not, and redraws reuse the cache."""
+    import json as _json
+    from PySide6.QtWidgets import QApplication
+    from varmelt import hetmelt
+    from varmelt.gui.main import MainWindow
+
+    app = QApplication.instance() or QApplication([])
+    with open(os.path.join(os.path.dirname(__file__), "data",
+                           "rs1695_gstp1_amplicon.json")) as fh:
+        d = _json.load(fh)
+    wt = d["amplicon"]
+    mut = wt[:d["pos"] - 1] + "G" + wt[d["pos"]:]
+    win = MainWindow()
+    pair = Item(kind="pair", name="rs1695", wt=wt, mut=mut, clamp="5'")
+    win.project.add(pair)
+    win._refresh_list()
+    win._select_index(0)
+    win._recompute_current()
+    app.processEvents()
+    text = win.info.text()
+    ok("Predicted CTCE peaks: <b>1 G/G \u00b7 2 A/A \u00b7 3 G\u00b7T "
+       "\u00b7 4 A\u00b7C</b>" in text, "info panel shows rs1695 peak order")
+    ok("0 / 0.27 / 0.82 / 1" in text, "typical spacing is quoted")
+    hits = hetmelt._predict_cached.cache_info().hits
+    win._render_info(pair)
+    ok(hetmelt._predict_cached.cache_info().hits == hits + 1,
+       "a redraw reuses the cached prediction")
+    seq = Item(kind="seq", name="single", seq=wt, clamp="5'")
+    seq.compute(win.project.na)
+    ok(seq.predicted_peaks(win.project.na) is None,
+       "a single sequence has no peak prediction")
+    ok(win._predicted_peaks_html(None) == "", "no line without prediction")
+    win.close()

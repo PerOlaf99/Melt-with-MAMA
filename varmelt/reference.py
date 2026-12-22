@@ -237,12 +237,24 @@ def calc_tm_profile(seq: str, Na: float = 0.013, helicity: float = 0.5,
     N = len(seq)
     if N < 3:
         return [float('nan')] * N
-
     keys = _stack_keys(seq)
+    return _scan_profile(N, lambda T_K: _s_nn(keys, T_K, Na),
+                         helicity, tmin, tmax)
+
+
+def _scan_profile(N: int, weights, helicity: float = 0.5, tmin: int = 40,
+                  tmax: int = 120) -> list:
+    """The temperature scan behind :func:`calc_tm_profile`.
+
+    *weights* is a callable ``T_K -> (s_LR, s_RL)`` giving the stack
+    weights of an *N*-base duplex at that temperature (``_s_nn`` for a
+    Watson-Crick duplex; :mod:`varmelt.hetmelt` passes mismatch-penalised
+    weights for a heteroduplex), so both share one scan/interpolation.
+    """
     C1, C2 = _muex(N)
 
     T = 59.0 + 273.0
-    s_LR, s_RL = _s_nn(keys, T, Na)
+    s_LR, s_RL = weights(T)
     arrays = _partition(s_LR, s_RL, C1, C2)
     p1 = [_p_closed(i, *arrays, N) for i in range(1, N + 1)]
 
@@ -252,7 +264,7 @@ def calc_tm_profile(seq: str, Na: float = 0.013, helicity: float = 0.5,
 
     for T in range(tmin + 273, tmax + 274):     # deg C -> K, inclusive
         TI = T / 1.0
-        s_LR, s_RL = _s_nn(keys, TI, Na)
+        s_LR, s_RL = weights(TI)
         arrays = _partition(s_LR, s_RL, C1, C2)
         for i in range(1, N + 1):
             p2 = _p_closed(i, *arrays, N)

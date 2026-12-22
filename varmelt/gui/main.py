@@ -1340,12 +1340,34 @@ class MainWindow(QMainWindow):
         if shape.startswith("dip"):
             metrics += (" &nbsp; <span style='color:#b33410;"
                         "font-weight:bold'>\u26a0 {}</span>".format(shape))
+        peaks = self._predicted_peaks_html(
+            it.predicted_peaks(self.project.na))
         self.info.setText(
             f"<b>{it.name}</b> — {kind}, {dnalen} bp{altnote}<br>"
             f"forward primer <code>{r['fp']}</code> &nbsp; reverse primer "
             f"<code>{r['rp']}</code> &nbsp; clamp "
             f"<b>{it.clamp_side() or 'none'}</b>{metrics}"
-            f"{ctxnote}")
+            f"{ctxnote}{peaks}")
+
+    @staticmethod
+    def _predicted_peaks_html(pred) -> str:
+        """One info-panel line with the predicted CTCE peak order (from
+        :mod:`varmelt.hetmelt`) and its warnings; ``""`` without one."""
+        if not pred:
+            return ""
+        from .. import hetmelt
+        from html import escape
+        line = escape(hetmelt.summary_line(pred))
+        if pred.get("pattern_empirical"):
+            note = ("order from melting; spacing typical "
+                    "0 / 0.27 / 0.82 / 1")
+        else:
+            note = "homoduplex order only"
+        out = f"<br>Predicted CTCE peaks: <b>{line}</b> ({note})"
+        for w in pred.get("warnings") or []:
+            out += ("<br><span style='color:#b33410'>\u26a0 "
+                    f"{escape(w)}</span>")
+        return out
 
     @staticmethod
     def _variant_context_html(r: dict) -> str:

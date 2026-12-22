@@ -145,6 +145,24 @@ class Item:
                 "clamp_side": side, "mark_idx": mark, "indel": indel,
                 "paired": paired}
 
+    def predicted_peaks(self, na: float):
+        """Predicted CTCE peak order (:func:`varmelt.hetmelt.predict_pair`)
+        of a computed wt/mut pair item on its clamp side, or ``None`` (not a
+        pair, a MAMA item, an error, or nothing predictable).  hetmelt
+        memoises the prediction per (wt, mut, clamp, Na), so redrawing the
+        info panel does not melt again."""
+        from .. import hetmelt
+        r = self.result
+        if (self.error or not r or not r.get("paired") or r.get("mama")
+                or self.kind != "pair"):
+            return None
+        try:
+            return hetmelt.predict_pair(r["refseq"], r["altseq"],
+                                        clamp_seq=pr.GC_CLAMP,
+                                        clamp_side=self.clamp_side(), na=na)
+        except Exception:                                   # noqa: BLE001
+            return None
+
     def to_dict(self) -> dict:
         d = {"kind": self.kind, "name": self.name, "clamp": self.clamp,
              "plot": bool(self.plot)}
