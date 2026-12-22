@@ -93,7 +93,8 @@ class Item:
         """
         from .. import reference as refmod
         from ..primers import GC_CLAMP
-        from ..report import _fragment_variant
+        from ..report import _fragment_variant, clamped_pair_melt, \
+            clamp_fragment
         r = self.result
         if not r or self.error:
             return None
@@ -103,22 +104,34 @@ class Item:
         ps, pe = 0, len(ref_seq) - 1
 
         side = self.clamp_side()
-        clamp_len = len(GC_CLAMP) if side in ("5'", "3'") else 0
+        if side not in ("5'", "3'"):
+            side = None
         frag_ref = ref_seq[ps:pe + 1] if ps <= pe else ""
         # The item holds the whole wt and mutant amplicons; never trim the
         # mutant to the wildtype length (that cut the end, incl. the
         # reverse-primer site, off an insertion mutant).
         frag_alt = alt_seq if ps <= pe else ""
-        if side == "5'":
-            frag_ref_c, frag_alt_c = GC_CLAMP + frag_ref, GC_CLAMP + frag_alt
-        elif side == "3'":
-            frag_ref_c, frag_alt_c = frag_ref + GC_CLAMP, frag_alt + GC_CLAMP
+        if paired:
+            # The same clamped melt that gave the item's ΔTm / Δarea
+            # (cli.analyze_sequence_pair); reused when it matches this Na
+            # and clamp, so the plotted curves are the reported numbers.
+            fr = r.get("frag")
+            if not (fr and fr.get("na") == na
+                    and fr.get("clamp_side") == side
+                    and fr.get("frag_ref") == clamp_fragment(frag_ref,
+                                                             side)[0]
+                    and fr.get("frag_alt") == clamp_fragment(frag_alt,
+                                                             side)[0]):
+                fr = clamped_pair_melt(frag_ref, frag_alt, side, na=na)
+            frag_ref_c, frag_alt_c = fr["frag_ref"], fr["frag_alt"]
+            clamp_len = fr["clamp_len"]
+            ref_prof = fr["frag_ref_prof"]
+            alt_prof = fr["frag_alt_prof"]
         else:
-            frag_ref_c, frag_alt_c, clamp_len = frag_ref, frag_alt, 0
-
-        ref_prof = refmod.calc_tm_profile(frag_ref_c, Na=na)
-        alt_prof = (refmod.calc_tm_profile(frag_alt_c, Na=na)
-                    if paired else None)
+            frag_ref_c, clamp_len = clamp_fragment(frag_ref, side)
+            frag_alt_c = frag_ref_c
+            ref_prof = refmod.calc_tm_profile(frag_ref_c, Na=na)
+            alt_prof = None
 
         var_idx = self.mark_idx()
         mark = None

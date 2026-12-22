@@ -498,7 +498,7 @@ class MainWindow(QMainWindow):
         from .examples import braf_silent_swap_items
         self._load_example(braf_silent_swap_items)
         self.statusBar().showMessage(
-            "BRAF silent T->A at base 28: dTm ~ 0.0000 C, delta-area 0.1 "
+            "BRAF silent T->A at base 28: dTm ~ 0.0000 C, delta-area 0.0 "
             "C*bp -- the same T->A as V600E, but here the curve does not "
             "move at all", 6000)
 

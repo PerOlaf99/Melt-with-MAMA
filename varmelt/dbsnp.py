@@ -100,8 +100,13 @@ def _assembly_name_to_ucsc(assembly_name: str) -> Optional[str]:
 def resolve(rsid: str, assembly: str = "hg38", timeout: int = 20):
     """Resolve *rsid* to (chrom, pos, ref, alt) on an assembly.
 
-    ``pos`` is returned 0-based; the reference sequence is fetched by the
-    caller.  Raises :class:`VariantError` when no placement matches the
+    ``pos`` is returned **1-based** (the first reference base of the
+    allele, i.e. the SPDI ``position`` + 1 -- SPDI positions are 0-based
+    interbase coordinates), the same convention as the ``--pos`` /
+    ``chrN:pos`` input that every caller (``cli.analyze``,
+    ``design.design_variant``, ``mama.design_mama``) expects.  For a pure
+    insertion (empty deleted sequence) it is the base right after the
+    insertion point.  The reference sequence is fetched by the caller.  Raises :class:`VariantError` when no placement matches the
     requested assembly, including when the build is not a human one at all
     (rsIDs do not exist outside human).
     """
@@ -144,7 +149,8 @@ def resolve(rsid: str, assembly: str = "hg38", timeout: int = 20):
             if pi == 0 and 0 <= ai < len(anns):
                 score = len(anns[ai].get("clinical", []))
             if best is None or score > best[0]:
-                best = (score, chrom, int(pos), ref, alt)
+                # SPDI position is 0-based; callers take 1-based
+                best = (score, chrom, int(pos) + 1, ref, alt)
         if best is not None:
             return best[1:]
     raise VariantError(

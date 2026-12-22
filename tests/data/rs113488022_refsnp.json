@@ -1,0 +1,419 @@
+{
+ "_comment": "Trimmed copy of the real NCBI Variation API response https://api.ncbi.nlm.nih.gov/variation/v0/refsnp/113488022 (fetched 2026-12-22): only the GRCh38/GRCh37 genomic placements, one transcript placement, and the allele_annotations clinical entries (accession + significance) are kept.",
+ "refsnp_id": "113488022",
+ "primary_snapshot_data": {
+  "placements_with_allele": [
+   {
+    "seq_id": "NC_000007.14",
+    "is_ptlp": true,
+    "placement_annot": {
+     "seq_type": "refseq_chromosome",
+     "mol_type": "genomic",
+     "seq_id_traits_by_assembly": [
+      {
+       "assembly_name": "GRCh38.p14",
+       "assembly_accession": "GCF_000001405.40",
+       "is_top_level": true,
+       "is_alt": false,
+       "is_patch": false,
+       "is_chromosome": true
+      }
+     ],
+     "is_aln_opposite_orientation": false,
+     "is_mismatch": false
+    },
+    "alleles": [
+     {
+      "allele": {
+       "spdi": {
+        "seq_id": "NC_000007.14",
+        "position": 140753335,
+        "deleted_sequence": "A",
+        "inserted_sequence": "A"
+       }
+      },
+      "hgvs": "NC_000007.14:g.140753336="
+     },
+     {
+      "allele": {
+       "spdi": {
+        "seq_id": "NC_000007.14",
+        "position": 140753335,
+        "deleted_sequence": "A",
+        "inserted_sequence": "C"
+       }
+      },
+      "hgvs": "NC_000007.14:g.140753336A>C"
+     },
+     {
+      "allele": {
+       "spdi": {
+        "seq_id": "NC_000007.14",
+        "position": 140753335,
+        "deleted_sequence": "A",
+        "inserted_sequence": "G"
+       }
+      },
+      "hgvs": "NC_000007.14:g.140753336A>G"
+     },
+     {
+      "allele": {
+       "spdi": {
+        "seq_id": "NC_000007.14",
+        "position": 140753335,
+        "deleted_sequence": "A",
+        "inserted_sequence": "T"
+       }
+      },
+      "hgvs": "NC_000007.14:g.140753336A>T"
+     }
+    ]
+   },
+   {
+    "seq_id": "NC_000007.13",
+    "is_ptlp": false,
+    "placement_annot": {
+     "seq_type": "refseq_chromosome",
+     "mol_type": "genomic",
+     "seq_id_traits_by_assembly": [
+      {
+       "assembly_name": "GRCh37.p13",
+       "assembly_accession": "GCF_000001405.25",
+       "is_top_level": true,
+       "is_alt": false,
+       "is_patch": false,
+       "is_chromosome": true
+      }
+     ],
+     "is_aln_opposite_orientation": false,
+     "is_mismatch": false
+    },
+    "alleles": [
+     {
+      "allele": {
+       "spdi": {
+        "seq_id": "NC_000007.13",
+        "position": 140453135,
+        "deleted_sequence": "A",
+        "inserted_sequence": "A"
+       }
+      },
+      "hgvs": "NC_000007.13:g.140453136="
+     },
+     {
+      "allele": {
+       "spdi": {
+        "seq_id": "NC_000007.13",
+        "position": 140453135,
+        "deleted_sequence": "A",
+        "inserted_sequence": "C"
+       }
+      },
+      "hgvs": "NC_000007.13:g.140453136A>C"
+     },
+     {
+      "allele": {
+       "spdi": {
+        "seq_id": "NC_000007.13",
+        "position": 140453135,
+        "deleted_sequence": "A",
+        "inserted_sequence": "G"
+       }
+      },
+      "hgvs": "NC_000007.13:g.140453136A>G"
+     },
+     {
+      "allele": {
+       "spdi": {
+        "seq_id": "NC_000007.13",
+        "position": 140453135,
+        "deleted_sequence": "A",
+        "inserted_sequence": "T"
+       }
+      },
+      "hgvs": "NC_000007.13:g.140453136A>T"
+     }
+    ]
+   },
+   {
+    "seq_id": "NM_004333.6",
+    "is_ptlp": false,
+    "placement_annot": {
+     "seq_type": "refseq_mrna",
+     "mol_type": "rna",
+     "seq_id_traits_by_assembly": [],
+     "is_aln_opposite_orientation": true,
+     "is_mismatch": false
+    },
+    "alleles": [
+     {
+      "allele": {
+       "spdi": {
+        "seq_id": "NM_004333.6",
+        "position": 2024,
+        "deleted_sequence": "T",
+        "inserted_sequence": "T"
+       }
+      },
+      "hgvs": "NM_004333.6:c.1799="
+     },
+     {
+      "allele": {
+       "spdi": {
+        "seq_id": "NM_004333.6",
+        "position": 2024,
+        "deleted_sequence": "T",
+        "inserted_sequence": "G"
+       }
+      },
+      "hgvs": "NM_004333.6:c.1799T>G"
+     },
+     {
+      "allele": {
+       "spdi": {
+        "seq_id": "NM_004333.6",
+        "position": 2024,
+        "deleted_sequence": "T",
+        "inserted_sequence": "C"
+       }
+      },
+      "hgvs": "NM_004333.6:c.1799T>C"
+     },
+     {
+      "allele": {
+       "spdi": {
+        "seq_id": "NM_004333.6",
+        "position": 2024,
+        "deleted_sequence": "T",
+        "inserted_sequence": "A"
+       }
+      },
+      "hgvs": "NM_004333.6:c.1799T>A"
+     }
+    ]
+   }
+  ],
+  "allele_annotations": [
+   {
+    "clinical": []
+   },
+   {
+    "clinical": [
+     {
+      "accession_version": "RCV000208774.10",
+      "clinical_significances": [
+       "not-provided"
+      ]
+     },
+     {
+      "accession_version": "RCV000433794.9",
+      "clinical_significances": [
+       "pathogenic"
+      ]
+     },
+     {
+      "accession_version": "RCV000798913.13",
+      "clinical_significances": [
+       "pathogenic"
+      ]
+     },
+     {
+      "accession_version": "RCV001354831.12",
+      "clinical_significances": [
+       "uncertain-significance"
+      ]
+     }
+    ]
+   },
+   {
+    "clinical": [
+     {
+      "accession_version": "RCV000445347.9",
+      "clinical_significances": [
+       "likely-pathogenic"
+      ]
+     }
+    ]
+   },
+   {
+    "clinical": [
+     {
+      "accession_version": "RCV000014992.24",
+      "clinical_significances": [
+       "pathogenic"
+      ]
+     },
+     {
+      "accession_version": "RCV000014993.25",
+      "clinical_significances": [
+       "pathogenic"
+      ]
+     },
+     {
+      "accession_version": "RCV000014994.24",
+      "clinical_significances": [
+       "pathogenic"
+      ]
+     },
+     {
+      "accession_version": "RCV000022677.24",
+      "clinical_significances": [
+       "pathogenic"
+      ]
+     },
+     {
+      "accession_version": "RCV000037936.14",
+      "clinical_significances": [
+       "pathogenic"
+      ]
+     },
+     {
+      "accession_version": "RCV000067669.29",
+      "clinical_significances": [
+       "pathogenic"
+      ]
+     },
+     {
+      "accession_version": "RCV000080903.19",
+      "clinical_significances": [
+       "pathogenic"
+      ]
+     },
+     {
+      "accession_version": "RCV000208763.11",
+      "clinical_significances": [
+       "not-provided"
+      ]
+     },
+     {
+      "accession_version": "RCV000417746.9",
+      "clinical_significances": [
+       "likely-pathogenic"
+      ]
+     },
+     {
+      "accession_version": "RCV000420614.9",
+      "clinical_significances": [
+       "likely-pathogenic"
+      ]
+     },
+     {
+      "accession_version": "RCV000424470.9",
+      "clinical_significances": [
+       "likely-pathogenic"
+      ]
+     },
+     {
+      "accession_version": "RCV000425166.9",
+      "clinical_significances": [
+       "likely-pathogenic"
+      ]
+     },
+     {
+      "accession_version": "RCV000425847.9",
+      "clinical_significances": [
+       "likely-pathogenic"
+      ]
+     },
+     {
+      "accession_version": "RCV000429915.9",
+      "clinical_significances": [
+       "likely-pathogenic"
+      ]
+     },
+     {
+      "accession_version": "RCV000430562.10",
+      "clinical_significances": [
+       "likely-pathogenic"
+      ]
+     },
+     {
+      "accession_version": "RCV000432628.9",
+      "clinical_significances": [
+       "pathogenic"
+      ]
+     },
+     {
+      "accession_version": "RCV000433305.9",
+      "clinical_significances": [
+       "pathogenic"
+      ]
+     },
+     {
+      "accession_version": "RCV000435441.9",
+      "clinical_significances": [
+       "likely-pathogenic"
+      ]
+     },
+     {
+      "accession_version": "RCV000440540.9",
+      "clinical_significances": [
+       "pathogenic"
+      ]
+     },
+     {
+      "accession_version": "RCV000440802.9",
+      "clinical_significances": [
+       "likely-pathogenic"
+      ]
+     },
+     {
+      "accession_version": "RCV000443448.9",
+      "clinical_significances": [
+       "likely-pathogenic"
+      ]
+     },
+     {
+      "accession_version": "RCV000443745.9",
+      "clinical_significances": [
+       "pathogenic"
+      ]
+     },
+     {
+      "accession_version": "RCV000662278.10",
+      "clinical_significances": [
+       "pathogenic"
+      ]
+     },
+     {
+      "accession_version": "RCV000860020.9",
+      "clinical_significances": [
+       "pathogenic"
+      ]
+     },
+     {
+      "accession_version": "RCV001248834.9",
+      "clinical_significances": [
+       "pathogenic"
+      ]
+     },
+     {
+      "accession_version": "RCV001254874.9",
+      "clinical_significances": [
+       "likely-pathogenic"
+      ]
+     },
+     {
+      "accession_version": "RCV002051586.10",
+      "clinical_significances": [
+       "pathogenic"
+      ]
+     },
+     {
+      "accession_version": "RCV003458334.1",
+      "clinical_significances": [
+       "pathogenic"
+      ]
+     },
+     {
+      "accession_version": "RCV004018627.1",
+      "clinical_significances": [
+       "likely-pathogenic"
+      ]
+     }
+    ]
+   }
+  ],
+  "variant_type": "snv"
+ }
+}

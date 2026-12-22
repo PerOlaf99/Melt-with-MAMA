@@ -1,5 +1,6 @@
 """Report generation: SVG melting-profile chart, HTML page, and TSV table."""
 
+import functools
 import html as _html
 import math
 from typing import Iterable
@@ -190,6 +191,110 @@ def alt_fragment(ref_seq, alt_seq, ps, pe, var_idx):
     return alt_seq[ps:pe + 1 - d]         # variant inside: end moves
 
 
+@functools.lru_cache(maxsize=2048)
+def _melt_cached(seq: str, na: float):
+    from . import reference
+    return tuple(reference.calc_tm_profile(seq, Na=na))
+
+
+def melt_profile(seq: str, na: float = 0.013):
+    """``reference.calc_tm_profile(seq, Na=na)``, memoised per (sequence,
+    Na) -- a design run melts the same clamped fragment for the dip check
+    and again for its ΔTm/Δarea.  Returns a fresh list."""
+    return list(_melt_cached(seq, float(na)))
+
+
+def clamp_fragment(amplicon: str, clamp_side):
+    """``(fragment, clamp_len)``: *amplicon* with MeltScope's 42-nt GC-clamp
+    oligo attached to the ``"5'"`` or ``"3'"`` end -- the physical fragment
+    CTCE runs.  Any other side (``None``, ``"none"``, ``""``) leaves the
+    amplicon bare with ``clamp_len`` 0."""
+    from .primers import GC_CLAMP
+    if clamp_side == "5'":
+        return GC_CLAMP + amplicon, len(GC_CLAMP)
+    if clamp_side == "3'":
+        return amplicon + GC_CLAMP, len(GC_CLAMP)
+    return amplicon, 0
+
+
+def amplicon_part(profile, clamp_side, clamp_len):
+    """The amplicon bases of a clamped-fragment profile (clamp removed), so
+    index *k* is amplicon base *k* again."""
+    if clamp_len and clamp_side == "5'":
+        return list(profile[clamp_len:])
+    if clamp_len and clamp_side == "3'":
+        return list(profile[:len(profile) - clamp_len])
+    return list(profile)
+
+
+def aligned_delta_area(ref_prof, alt_prof, var_idx, indel) -> float:
+    """Sum of |wt - mut| over two amplicon profiles aligned at *var_idx*
+    (the first differing base): mutant index ``j = k`` before it and
+    ``k - indel`` from it on (``indel = len(wt) - len(mut)``).  This is the
+    exact base pairing the GUI's shaded delta band uses."""
+    total = 0.0
+    for k, rt in enumerate(ref_prof):
+        j = k if k < var_idx else k - indel
+        if not (0 <= j < len(alt_prof)):
+            continue
+        m = alt_prof[j]
+        if rt is None or m is None or math.isnan(rt) or math.isnan(m):
+            continue
+        total += abs(m - rt)
+    return total
+
+
+def _nanmean(vals):
+    vals = [v for v in vals if v is not None and not math.isnan(v)]
+    return sum(vals) / len(vals) if vals else float("nan")
+
+
+def clamped_pair_melt(wt_amp: str, mut_amp: str, clamp_side,
+                      na: float = 0.013) -> dict:
+    """Melt a wildtype/mutant amplicon pair *as CTCE runs it* -- each with
+    the GC clamp on *clamp_side* -- and derive the reported numbers from
+    those clamped profiles, so they match the plotted (clamped) curves.
+
+    This is the one place ΔTm and Δarea are computed for a pair
+    (``cli.analyze_sequence_pair``, ``design.design_variant`` candidates and
+    the GUI's fragment chart all use it).  Returns:
+
+    * ``frag_ref``/``frag_alt``: the clamped fragment sequences;
+    * ``frag_ref_prof``/``frag_alt_prof``: their full per-base profiles;
+    * ``clamp_side``/``clamp_len``;
+    * ``ref_prof``/``alt_prof``: the amplicon part of those profiles (clamp
+      bases removed), indexed like *wt_amp*/*mut_amp*;
+    * ``idx`` (first differing base, amplicon coordinates) and ``indel``;
+    * ``ref_mean``/``alt_mean``/``delta``: mean Tm over the amplicon bases
+      and mutant - wildtype;
+    * ``delta_area``: |wt - mut| summed over the aligned amplicon bases
+      (°C·bp, unrounded).  The clamp is the same oligo on both and is not
+      compared, exactly like the GUI's delta band.
+    """
+    side = clamp_side if clamp_side in ("5'", "3'") else None
+    frag_ref, cl = clamp_fragment(wt_amp, side)
+    frag_alt, _ = clamp_fragment(mut_amp, side)
+    fr = melt_profile(frag_ref, na)
+    fa = melt_profile(frag_alt, na)
+    rp = amplicon_part(fr, side, cl)
+    ap = amplicon_part(fa, side, cl)
+    n = min(len(wt_amp), len(mut_amp))
+    idx = next((k for k in range(n) if wt_amp[k] != mut_amp[k]), n)
+    indel = len(wt_amp) - len(mut_amp)
+    ref_mean = _nanmean(rp)
+    alt_mean = _nanmean(ap)
+    return {
+        "frag_ref": frag_ref, "frag_alt": frag_alt,
+        "frag_ref_prof": fr, "frag_alt_prof": fa,
+        "clamp_side": side, "clamp_len": cl,
+        "ref_prof": rp, "alt_prof": ap, "idx": idx, "indel": indel,
+        "ref_mean": ref_mean, "alt_mean": alt_mean,
+        "delta": alt_mean - ref_mean,
+        "delta_area": aligned_delta_area(rp, ap, idx, indel),
+        "na": na,
+    }
+
+
 def render_fragment_svg(fp_seq, rp_seq, ref_seq, alt_seq, ps, pe,
                         clamp_side, var_idx, na=0.013, width=860,
                         height=240):
@@ -200,18 +305,12 @@ def render_fragment_svg(fp_seq, rp_seq, ref_seq, alt_seq, ps, pe,
     the clamp region and marks the variant base in red.
     """
     from . import reference
-    from .primers import GC_CLAMP
     if ps > pe:
         return "<svg/>"
     frag_ref = ref_seq[ps:pe + 1]
     frag_alt = alt_fragment(ref_seq, alt_seq, ps, pe, var_idx)
-    clamp_len = len(GC_CLAMP)
-    if clamp_side == "5'":
-        frag_ref_c, frag_alt_c = GC_CLAMP + frag_ref, GC_CLAMP + frag_alt
-    elif clamp_side == "3'":
-        frag_ref_c, frag_alt_c = frag_ref + GC_CLAMP, frag_alt + GC_CLAMP
-    else:
-        frag_ref_c, frag_alt_c, clamp_len = frag_ref, frag_alt, 0
+    frag_ref_c, clamp_len = clamp_fragment(frag_ref, clamp_side)
+    frag_alt_c, _ = clamp_fragment(frag_alt, clamp_side)
 
     prof_ref = reference.calc_tm_profile(frag_ref_c, Na=na)
     prof_alt = reference.calc_tm_profile(frag_alt_c, Na=na)
@@ -232,21 +331,12 @@ def fragment_separation(fp_seq, rp_seq, ref_seq, alt_seq, ps, pe,
     appended to the chosen fragment end -- the CTCE separation to maximise.
     Returns None when the variant falls outside the amplicon."""
     from . import reference
-    from .primers import GC_CLAMP
     if ps > pe or var_idx is None or not (ps <= var_idx <= pe):
         return None
     frag_ref = ref_seq[ps:pe + 1]
     frag_alt = alt_fragment(ref_seq, alt_seq, ps, pe, var_idx)
-    clamp_len = len(GC_CLAMP)
-    if clamp_side == "5'":
-        frag_ref_c = GC_CLAMP + frag_ref
-        frag_alt_c = GC_CLAMP + frag_alt
-    elif clamp_side == "3'":
-        frag_ref_c = frag_ref + GC_CLAMP
-        frag_alt_c = frag_alt + GC_CLAMP
-    else:
-        frag_ref_c, frag_alt_c = frag_ref, frag_alt
-        clamp_len = 0
+    frag_ref_c, clamp_len = clamp_fragment(frag_ref, clamp_side)
+    frag_alt_c, _ = clamp_fragment(frag_alt, clamp_side)
     prof_ref = reference.calc_tm_profile(frag_ref_c, Na=na)
     prof_alt = reference.calc_tm_profile(frag_alt_c, Na=na)
     base = var_idx - ps + (clamp_len if clamp_side == "5'" else 0)

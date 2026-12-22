@@ -87,7 +87,10 @@ opens a saved project on start.
   melt-separation area between the wt and mutant curves of each pair is
   filled in that item's colour and quoted as a number
   (**Δarea, °C·bp**) in the legend, the table and the info panel — a
-  compact "how far apart do the alleles melt" metric.
+  compact "how far apart do the alleles melt" metric.  Δarea and ΔTm are
+  computed on the *clamped* fragment (amplicon + GC clamp, what CTCE runs),
+  from the same curves that are plotted, in every view (CLI, web, Design
+  dialog, main window).
 - Melting-shape flagging: a valley under the clamp gradient (dip) is
   detected per amplicon and flagged with a ⚠ in the list, the info panel,
   the table and the legend, so a panel that is unsuitable for CTCE reads

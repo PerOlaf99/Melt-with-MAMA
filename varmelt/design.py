@@ -17,14 +17,13 @@ off the already-computed window profiles, so scoring adds no extra melting
 scans.
 """
 
-import math
 import re
 from dataclasses import dataclass
 from typing import List, Optional
 
 from . import genome as g
 from . import primers as pr
-from . import reference as refmod
+from . import report as rep
 from .cli import render_variant
 
 WINDOW_DEFAULT = 500
@@ -182,7 +181,8 @@ class Candidate:
     clamp: str                   # "5'" / "3'" / "" (no clamp)
     shape: str                   # "flat/slope ok", "dip @…", "n/a", …
     snps_3prime: str
-    delta_area: float            # sum |wt - mut| over the amplicon (C*bp)
+    delta_area: float            # sum |wt - mut| over the amplicon bases of
+    #                              the clamped fragment (C*bp)
     wt_amp: str
     mut_amp: str
     score: int
@@ -208,20 +208,6 @@ class _Plan:
     it: object
     close3: bool
     snps3: str
-
-
-def _aligned_alt_index(k: int, idx: int, ref_len: int, alt_len: int):
-    """Alt-profile window index aligned to wt window index *k*.
-
-    The variant (reference allele of *ref_len* bases at window offset
-    *idx*) is replaced by *alt_len* bases.  Returns ``None`` for window
-    positions that fall inside a deleted stretch (they have no alt base).
-    """
-    if k < idx:
-        return k
-    if k >= idx + ref_len:
-        return k - (ref_len - alt_len)
-    return k if k < idx + alt_len else None
 
 
 def needed_window(window: int, max_amplicon: int, allele_len: int = 1) -> int:
@@ -301,12 +287,6 @@ def design_variant(rsid: Optional[str] = None, chrom: str = "ref",
     if alt == ref:
         raise ValueError("variant allele equals the reference allele")
 
-    altseq = render_variant(alt, ref, alt, idx, refseq)
-    indel = len(refseq) - len(altseq)
-
-    ref_prof = refmod.calc_tm_profile(refseq, Na=na)
-    alt_prof = refmod.calc_tm_profile(altseq, Na=na)
-
     pairs = pr.design(refseq, chrom=chrom_n, var_pos=idx, ranges=ranges,
                       na=na, max_frag=max_frag, min_frag=min_frag,
                       opt_tm=opt_tm,
@@ -329,9 +309,8 @@ def design_variant(rsid: Optional[str] = None, chrom: str = "ref",
     cands: List[Candidate] = []
     if pairs:
         for it in pairs:
-            c = _candidate(it, idx, indel, ref, alt, refseq, altseq,
-                           ref_prof, alt_prof, rsid, chrom_n, pos,
-                           max_frag, opt_tm, min_tm, max_tm)
+            c = _candidate(it, idx, ref, alt, refseq, rsid, chrom_n, pos,
+                           max_frag, opt_tm, min_tm, max_tm, na)
             cands.append(c)
         cands.sort(key=lambda c: (-c.score, c.fragment_len, c.ps))
 
@@ -387,14 +366,16 @@ def _snp_plans(assembly, chrom: str, start: int, pairs,
     return out
 
 
-def _candidate(it, idx, indel, ref, alt, refseq, altseq,
-               ref_prof, alt_prof, rsid, chrom, pos, max_frag,
-               opt_tm, min_tm, max_tm) -> Candidate:
+def _candidate(it, idx, ref, alt, refseq, rsid, chrom, pos, max_frag,
+               opt_tm, min_tm, max_tm, na) -> Candidate:
     ps, pe = it.product_start, it.product_end
     amp = refseq[ps:pe + 1]
-    wlen = len(ref)
     amut = render_variant(alt, ref, alt, idx - ps, amp)
-    da = _amplicon_delta(ref_prof, alt_prof, ps, pe, idx, wlen, indel)
+    # Δarea of the physical fragment (amplicon + GC clamp on this pair's
+    # side), the same number the main window shows after "Add" -- not of
+    # the bare amplicon cut out of a whole-window melt map.
+    da = rep.clamped_pair_melt(amp, amut, it.clamp_position,
+                               na=na)["delta_area"]
     if it.clamp_position:
         frag_len = it.product_length + len(pr.GC_CLAMP)
     else:
@@ -412,21 +393,6 @@ def _candidate(it, idx, indel, ref, alt, refseq, altseq,
         score=0)
     cand.score = _score(cand, max_frag, opt_tm, min_tm, max_tm)
     return cand
-
-
-def _amplicon_delta(ref_prof, alt_prof, ps, pe, idx, ref_len, indel):
-    """Sum |wt - mut| over the amplicon, aligned at the variant base."""
-    total = 0.0
-    alt_len = ref_len - indel
-    for k in range(ps, pe + 1):
-        j = _aligned_alt_index(k, idx, ref_len, alt_len)
-        if j is None:
-            continue
-        r, m = ref_prof[k], alt_prof[j]
-        if r is None or m is None or math.isnan(r) or math.isnan(m):
-            continue
-        total += abs(m - r)
-    return total
 
 
 def _label(chrom, pos, rsid, ref, alt, it) -> str:

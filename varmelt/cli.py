@@ -209,9 +209,9 @@ def _custom_pair(seq: str, chrom: str, c: dict, var_pos: int,
     shape = None
     if side in ("5'", "3'"):
         frag = seq[ps:pe + 1]
-        frag_prof = refmod.calc_tm_profile(
+        frag_prof = rep.melt_profile(
             (pr.GC_CLAMP + frag) if side == "5'" else (frag + pr.GC_CLAMP),
-            Na=na)
+            na)
         dip = pr.fragment_dip(frag_prof, side)
         if dip is not None and dip.get("has_dip") and side == "5'":
             dip["dip_pos"] = max(0, dip["dip_pos"] - len(pr.GC_CLAMP))
@@ -265,6 +265,22 @@ def analyze(rsid: Optional[str], chrom: str, pos: int, ref: str,
     idx = pos - 1 - start
     if not (0 <= idx < len(refseq)):
         raise ValueError("variant position outside fetched window")
+
+    # Same guard as design.design_variant / mama: a wrong build, an hg19
+    # coordinate on hg38 or a mistyped ref allele must not silently mutate
+    # whatever base happens to sit at that position.  "-" (insertion) has
+    # no reference base to compare.
+    ref_u = (ref or "").upper()
+    if ref_u not in ("", "-"):
+        if not all(ch in "ACGT" for ch in ref_u):
+            raise ValueError("reference allele is not DNA (A/C/G/T)")
+        actual = refseq[idx:idx + len(ref_u)]
+        if actual != ref_u:
+            raise ValueError(
+                f"ref allele {ref_u} does not match the reference base(s) "
+                f"'{actual}' at {chrom_n}:{pos} of build {a}; "
+                "check that the genome build matches your coordinates and "
+                "that the ref allele is correct")
 
     altseq = render_variant(alt, ref, alt, idx, refseq)
 
@@ -544,8 +560,13 @@ def analyze_sequence_pair(wt: str, mut: str, name: str = "pasted wt/mut pair",
     strands are overlaid (wildtype black, mutant dashed red) aligned at the
     first differing base (the "mutation").  Lengths may differ (indel) but
     each must be at least 40 bp; identical strings are rejected.
+
+    The profiles, the mean Tms (``delta``, ΔTm) and ``delta_area`` (Δarea)
+    are computed on the clamped fragment (:func:`report.clamped_pair_melt`),
+    the DNA CTCE actually runs and the GUI plots; ``ref_prof``/``alt_prof``
+    hold its amplicon bases.  With ``clamp="none"`` that is the bare
+    amplicon.
     """
-    from . import reference as refmod
     import math
 
     wt = _normalise_pasted_dna(wt)
@@ -567,8 +588,12 @@ def analyze_sequence_pair(wt: str, mut: str, name: str = "pasted wt/mut pair",
                       var_pos=0, na=na)
     it.snps_3prime = "-"
 
-    ref_prof = refmod.calc_tm_profile(wt, Na=na)
-    alt_prof = refmod.calc_tm_profile(mut, Na=na)
+    # Melt the *physical fragment* (amplicon + GC clamp on the pair's side,
+    # what CTCE runs and what the GUI plots) once; the profiles, ΔTm and
+    # Δarea below all come from it.  ref_prof/alt_prof are its amplicon
+    # bases (clamp removed), so they keep wt/mutant amplicon coordinates.
+    melt = rep.clamped_pair_melt(wt, mut, it.clamp_position, na=na)
+    ref_prof, alt_prof = melt["ref_prof"], melt["alt_prof"]
     span = [v for v in ref_prof[it.product_start:it.product_end + 1]
             if not math.isnan(v)]
     if span:
@@ -581,16 +606,9 @@ def analyze_sequence_pair(wt: str, mut: str, name: str = "pasted wt/mut pair",
     rows = [it.to_row()]
 
     indel = len(wt) - len(mut)
-    # CTCE peak separation: integrated |wt - mutant| map over the amplicon,
-    # aligned at the first differing base (mut index j = ref index k - indel).
-    delta_area = 0.0
-    for k, rt in enumerate(ref_prof):
-        j = k if k < i else k - indel
-        if 0 <= j < len(alt_prof) and rt is not None \
-                and not math.isnan(rt) \
-                and alt_prof[j] is not None and not math.isnan(alt_prof[j]):
-            delta_area += abs(alt_prof[j] - rt)
-    delta_area = round(delta_area, 1)
+    # CTCE peak separation: integrated |wt - mutant| map over the amplicon
+    # bases of the clamped fragment, aligned at the first differing base.
+    delta_area = round(melt["delta_area"], 1)
     base = None
     if outdir is not None:
         import hashlib as _hashlib
@@ -602,12 +620,8 @@ def analyze_sequence_pair(wt: str, mut: str, name: str = "pasted wt/mut pair",
         with open(os.path.join(outdir, base + ".profile.tsv"), "w") as fh:
             rep.write_flat(wt, ref_prof, alt_prof, fh, var_idx=i)
 
-    def _mean(vals):
-        vals = [v for v in vals if not math.isnan(v)]
-        return sum(vals) / len(vals) if vals else float("nan")
-
-    ref_mean = _mean(ref_prof)
-    alt_mean = _mean(alt_prof)
+    ref_mean = melt["ref_mean"]
+    alt_mean = melt["alt_mean"]
     return {
         "chrom": "pasted", "pos": -1, "ref": "-", "alt": "-", "rsid": None,
         "refseq": wt, "altseq": mut,
@@ -624,6 +638,11 @@ def analyze_sequence_pair(wt: str, mut: str, name: str = "pasted wt/mut pair",
         "delta": alt_mean - ref_mean, "label": name,
         "melting_shape": it.melting_shape or "n/a",
         "delta_area": delta_area,
+        # the clamped-fragment melt itself, so the GUI chart reuses it
+        # instead of melting the same two fragments again
+        "frag": {k: melt[k] for k in ("frag_ref", "frag_alt",
+                                       "frag_ref_prof", "frag_alt_prof",
+                                       "clamp_side", "clamp_len", "na")},
     }
 
 
@@ -638,7 +657,9 @@ def main(argv=None):
                              "danRer11, sacCer3, ce11, dm6 (case-sensitive)")
     parser.add_argument("--rsids", help="file with one rsID per line")
     parser.add_argument("--chrom", help="chromosome (when no rsID is used)")
-    parser.add_argument("--pos", type=int, help="0-based position")
+    parser.add_argument("--pos", type=int,
+                        help="1-based chromosome position of the (first) "
+                             "reference base, as in dbSNP/VCF/UCSC")
     parser.add_argument("--ref", help="reference allele base")
     parser.add_argument("--alt", help="alternative (variant) allele base")
     parser.add_argument("--window", type=int, default=WINDOW_DEFAULT)

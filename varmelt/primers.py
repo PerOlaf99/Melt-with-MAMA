@@ -351,10 +351,9 @@ def _attached_side(seq, ps, pe, na):
     from . import reference
     frag = seq[ps:pe + 1]
     clamp_len = len(GC_CLAMP)
-    d5 = fragment_dip(reference.calc_tm_profile(GC_CLAMP + frag, Na=na),
-                      "5'")
-    d3 = fragment_dip(reference.calc_tm_profile(frag + GC_CLAMP, Na=na),
-                      "3'")
+    from .report import melt_profile        # memoised: reused for Δarea
+    d5 = fragment_dip(melt_profile(GC_CLAMP + frag, na), "5'")
+    d3 = fragment_dip(melt_profile(frag + GC_CLAMP, na), "3'")
     for d in (d5, d3):
         if d is not None and d["has_dip"]:
             d["dip_pos"] = max(0, d["dip_pos"] - clamp_len) \

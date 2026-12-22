@@ -12,4 +12,5 @@ tiling*.csv
 
 # editor / OS
 .DS_Store
-*.swp.venv/
+*.swp
+.venv/

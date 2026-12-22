@@ -86,7 +86,12 @@ explanation</b>.</p>
 <h3><a name="fragment"></a>3. Fragment design (CTCE)</h3>
 <ul>
 <li>Enter one variant per line: <code>rs113488022</code> or
-    <code>chr7:140453136 A>T</code>.</li>
+    <code>chr7:140753336 A>T</code> (hg38; the same BRAF V600E is
+    <code>chr7:140453136 A>T</code> on hg19).  Positions are 1-based, as
+    in dbSNP, UCSC and VCF; an rsID is placed at dbSNP's position on the
+    chosen build.  The reference base you give is checked against the
+    genome, so a wrong build or an off-by-one position is reported instead of
+    melting the wrong base.</li>
 <li>Choose genome build, then <b>Design</b>. Candidates appear in a table.
     The build box accepts any assembly UCSC hosts (hg38, hg19, mm39, rn6,
     danRer11, …); rsIDs work on human builds only, so use coordinates for
@@ -104,6 +109,9 @@ explanation</b>.</p>
     300&nbsp;bp a note reminds you that CTCE separates best on fragments up to
     about 250&nbsp;bp (long fragments usually have several melting domains),
     and long designs take longer to compute.</li>
+<li><b>Δarea</b> and ΔTm are taken from the clamped fragment (amplicon plus
+    GC clamp), the same curves the main window draws, so a candidate keeps its
+    numbers after <b>Add</b>.</li>
 <li><b>Sort</b> by clicking column headers (Score, Fragment length, Δarea, Variant/chr, …).
     Numeric columns sort by value, not by text.</li>
 <li><b>Multi-select</b>: Ctrl+click to toggle rows, Shift+click for a range,
