@@ -1667,3 +1667,17 @@ def test_heteroduplex_checkbox():
     ok(all(not ds.get("het") for ds in win.chart._datasets),
        "unticking removes the curves")
     win.close()
+
+
+def test_example_braf_ctce_2005_ticks_heteroduplexes():
+    from PySide6.QtWidgets import QApplication
+    from varmelt.gui.main import MainWindow
+    app = QApplication.instance() or QApplication([])
+    win = MainWindow()
+    win._load_example_braf_ctce()
+    app.processEvents()
+    ok(len(win.project.items) == 2, "V600E and D594G pairs load")
+    ok(all(it.result and it.result.get("paired") for it in win.project.items),
+       "both pairs compute")
+    ok(win.het_check.isChecked() and win.het_check.isEnabled(),
+       "Heteroduplexes is ticked and available with two pairs")

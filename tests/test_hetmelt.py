@@ -298,3 +298,25 @@ def test_cli_mismatch_params():
          RS1695["amplicon"], "--pos", "88", "--alt", "G",
          "--mismatch-params", "x"], cwd=ROOT, capture_output=True, text=True)
     assert bad.returncode == 2
+
+
+def test_tandem_substitution_warning_is_not_called_indel():
+    from varmelt import hetmelt
+    from varmelt.gui.examples import BRAF_FLAT_VS_SLOPED as wt
+    i = wt.index("GTGAAATCTC") + 1                # V600D: TG>AT
+    mut = wt[:i] + "AT" + wt[i + 2:]
+    r = hetmelt.predict_pair(wt, mut, clamp_side="3'")
+    w = " ".join(r["warnings"])
+    assert "tandem mismatch" in w and "indel" not in w
+    assert [s["kind"] for s in r["species"]] == ["homoduplex"] * 2
+
+
+def test_braf_ctce_2005_example_pairs():
+    from varmelt.gui.examples import braf_ctce_2005_items, BRAF_FLAT_VS_SLOPED
+    v600e, d594g = braf_ctce_2005_items()
+    for it in (v600e, d594g):
+        assert it.kind == "pair" and it.clamp == "3'"
+        d = [k for k, (a, b) in enumerate(zip(it.wt, it.mut)) if a != b]
+        assert len(d) == 1
+    assert v600e.mut[80] == "A" and BRAF_FLAT_VS_SLOPED[80] == "T"
+    assert d594g.mut[62] == "G" and BRAF_FLAT_VS_SLOPED[61:64] == "GAT"

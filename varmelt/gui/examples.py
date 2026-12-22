@@ -57,6 +57,34 @@ def braf_v600e_items():
     ]
 
 
+# The CTCE assay of Hinselwood, Abrahamsen & Ekstrom 2005 (Electrophoresis
+# 26:2553-2561) ran this same 127 bp amplicon with the GC clamp on the 3'
+# end (the reverse primer), cycling 49->46 C then 46->43 C in 7 M urea.  Two
+# of its single-base mutants, as pairs on that clamp, for the heteroduplex
+# curves: V600E (c.1799T>A, index 80, A<->T: no mismatch data, so its two
+# heteroduplexes tie) and D594G (c.1781A>G, codon GAT->GGT, index 62; its
+# mutant homoduplex is the more stable one and ran *before* wildtype).
+# Observed peak patterns (WT, mut, het, het; paper Fig 3): V600E
+# 0/0.06/0.84/1, D594G 0/0.14/0.79/1 (the mutant first).
+_D594G_CODON = "GATTTTGGTC"
+
+
+def braf_ctce_2005_items():
+    """V600E and D594G wt/mut pairs on the paper's 3'-clamped fragment."""
+    from .model import Item
+    wt = BRAF_FLAT_VS_SLOPED
+    i = wt.index(_V600E_CODON) + 1
+    v600e = wt[:i] + "A" + wt[i + 1:]
+    j = wt.index(_D594G_CODON) + 1
+    d594g = wt[:j] + "G" + wt[j + 1:]
+    return [
+        Item(kind="pair", name="BRAF V600E (CTCE 2005, 3' clamp)", wt=wt,
+             mut=v600e, clamp="3'"),
+        Item(kind="pair", name="BRAF D594G (CTCE 2005, 3' clamp)", wt=wt,
+             mut=d594g, clamp="3'"),
+    ]
+
+
 # Not every T->A changes the melt map: at base 28 the same transversion is
 # invisible.  A complement-preserving swap (T->A) keeps the GC content of a
 # G.C/T.A pair identical, and in some nearest-neighbour contexts the two

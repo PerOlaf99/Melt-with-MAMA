@@ -488,9 +488,14 @@ def _predict_uncached(wt, mut, clamp, side, na,
              "label": f"{lab_alt}/{lab_alt}",
              "top": None, "bottom": None, "mismatch": None, "ddg": None,
              "tm_site": py[vy], "tm_domain": dom_mean(py, _domain(py, vy))})
-        warnings.append(
-            "indel or multi-base change: only the homoduplex order is "
-            "predicted; heteroduplex (bulge) order is not modelled")
+        if len(ref) == len(alt) and len(ref) > 1:
+            warnings.append(
+                f"{len(ref)}-base substitution (tandem mismatch): only the "
+                "homoduplex order is predicted; heteroduplexes not modelled")
+        else:
+            warnings.append(
+                "indel: only the homoduplex order is predicted; "
+                "heteroduplex (bulge) order is not modelled")
 
     if any(math.isnan(s["tm_site"]) for s in species):
         raise ValueError("the variant base does not melt inside the 40-120 "

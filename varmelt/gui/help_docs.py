@@ -327,9 +327,31 @@ of those two heteroduplexes.  Read them with these limits in mind:
     (one sequence context).  A&middot;A and T&middot;T (A&harr;T SNPs) have no
     CTCE data: kras-fit uses a placeholder (flagged); santalucia-nn has
     published values.</li>
+<li><b>Tested on a second gene.</b>  On BRAF exon 15 (Hinselwood,
+    Abrahamsen &amp; Ekstr&oslash;m 2005; four mutants, 3&prime; clamp) the
+    homoduplex order was right in 4/4, including D594G's mutant running
+    before wildtype, and the four mutants' homoduplex shifts were linear in
+    the calculated &Delta;Tm (r&nbsp;=&nbsp;0.9999) &mdash; linear
+    <i>within</i> one fragment, not between fragments.  The heteroduplexes
+    ran later than that line predicts, and the homoduplex gap was much
+    smaller (0.02&ndash;0.14 of the span) than the typical 0.27.  The paper
+    does not say which heteroduplex peak is which mismatch, so the
+    G&middot;T-first rule was not tested there.</li>
+<li><b>A&harr;T SNPs (e.g. BRAF V600E).</b>  The two heteroduplexes
+    (A&middot;A and T&middot;T) get the same placeholder penalty and their
+    curves coincide; santalucia-nn separates them by only ~0.05 &deg;C.
+    The order of these peaks cannot be predicted yet: identify them with a
+    known sample.</li>
 <li><b>Single-base substitutions only.</b>  Two or more adjacent changes
-    (e.g. BRAF V600D, c.1799_1800TG&gt;AT) and indels give no heteroduplex
-    curves; for indels only the homoduplex order is given.</li>
+    (e.g. BRAF V600D, c.1799_1800TG&gt;AT, and V600R) and indels give no
+    heteroduplex curves; only the homoduplex order is given (right for
+    V600D and V600R).  In BRAF their heteroduplexes ran after all the
+    single-base ones.</li>
+<li><b>Comparing different mutations.</b>  Which mutation's heteroduplexes
+    run later is not given by the &Delta;Tm at the variant base: on a sloped
+    fragment a site that melts at a higher temperature can still be retained
+    longer.  (In BRAF, V600E's heteroduplexes ran before D594G's although the
+    site &Delta;Tm says the opposite.)</li>
 <li><b>Equilibrium melting vs a moving, cycling gel.</b>  The maps are
     equilibrium melting in Na<sup>+</sup> only.  CTCE runs in urea (about
     21 &deg;C lower), with the temperature cycling, so a peak's position also
@@ -363,6 +385,15 @@ give the expected products.
     same T&gt;A change shifts the melting map at codon 600 but is invisible
     at base 28: whether a mutation can be seen depends on where it lies in the
     fragment.</li>
+<li><b>BRAF exon 15 CTCE assay (2005): V600E + D594G heteroduplexes</b>
+    &mdash; the fragment and 3&prime; clamp of Hinselwood, Abrahamsen &amp;
+    Ekstr&oslash;m 2005 with two of its mutants as pairs, and
+    <b>Heteroduplexes</b> ticked.  D594G: the mutant homoduplex is the more
+    stable one and runs before wildtype, then the G&middot;T and A&middot;C
+    heteroduplexes.  V600E is an A&harr;T change: its two heteroduplex curves
+    coincide (no A&middot;A / T&middot;T data), although in the paper they
+    ran 0.34 min apart.  Observed patterns (wildtype, mutant, het, het):
+    V600E 0 / 0.06 / 0.84 / 1, D594G 0 / 0.14 / 0.79 / 1.</li>
 <li><b>MAMA: BRAF V600E, with explanation</b> &mdash; designs the MAMA assay
     for V600E on the same amplicon, adds it to the project and explains the
     primers, the 3&prime;-end mismatches on wildtype and mutant DNA, how to

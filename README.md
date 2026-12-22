@@ -383,8 +383,19 @@ available with one or two plotted pairs only, to keep the chart readable.
     213–242 scans from the homoduplexes depending on codon position), and
     the context-dependent `santalucia-nn` option catches part of it but does
     not predict positions better;
+  - tested on a second gene: BRAF exon 15 (Hinselwood, Abrahamsen &
+    Ekstrøm 2005, 3′ clamp): homoduplex order right 4/4 (D594G's mutant
+    runs before wildtype), homoduplex shifts linear in site ΔTm within the
+    fragment (r = 0.9999), heteroduplexes later than that line, homoduplex
+    gap 0.02–0.14 of the span (not 0.27); which heteroduplex is which was
+    not reported there;
+  - A↔T SNPs (e.g. V600E): A·A and T·T get the same placeholder, so their
+    heteroduplex curves coincide (observed 0.34 min apart);
   - single-base substitutions only: adjacent double changes (e.g. BRAF
-    V600D) and indels get no heteroduplex curves;
+    V600D, V600R; warned as "tandem mismatch") and indels get no
+    heteroduplex curves;
+  - comparing mutations: site ΔTm does not rank heteroduplexes of different
+    mutations on a sloped fragment (BRAF V600E vs D594G);
   - equilibrium melting in Na⁺: CTCE runs in urea with temperature cycling,
     so positions also shift with run temperature (~0.05 of the span per °C)
     and with the mobility of melted forms. Confirm the order with a well of

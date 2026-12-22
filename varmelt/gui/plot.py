@@ -28,8 +28,9 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
-PALETTE = ["#1f77b4", "#d62728", "#2ca02c", "#9467bd", "#ff7f0e",
-           "#17becf", "#8c564b", "#e377c2", "#7f7f7f", "#bcbd22"]
+# no red here: red dashed is reserved for the mutant curve (below)
+PALETTE = ["#1f77b4", "#2ca02c", "#9467bd", "#ff7f0e", "#17becf",
+           "#8c564b", "#e377c2", "#7f7f7f", "#bcbd22"]
 
 # the mutant (alternative) curve is always drawn dashed in this red, no
 # matter how many wildtype items share the chart, so "red dashed" reads

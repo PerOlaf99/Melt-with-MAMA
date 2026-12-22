@@ -415,6 +415,9 @@ class MainWindow(QMainWindow):
                          self._load_example_braf_v600e)
         self._add_action(m_exp, "BRAF silent T->A (dTm ~ 0)",
                          self._load_example_braf_silent)
+        self._add_action(m_exp, "BRAF exon 15 CTCE assay (2005): "
+                         "V600E + D594G heteroduplexes",
+                         self._load_example_braf_ctce)
         m_exp.addSeparator()
         self._add_action(m_exp, "MAMA: BRAF V600E, with explanation…",
                          self._load_example_mama_braf,
@@ -491,7 +494,18 @@ class MainWindow(QMainWindow):
         self._load_example(braf_flat_vs_sloped_items)
         self.statusBar().showMessage(
             "BRAF 127 bp: flat plateau under the 5' clamp vs the sloped "
-            "3'-clamped profile (Pichler et al., PMID 15948220)", 6000)
+            "3'-clamped profile (Pichler et al., J Mol Diagn)", 6000)
+
+    def _load_example_braf_ctce(self):
+        """Add the 2005 CTCE assay's V600E and D594G pairs (3' clamp) and
+        tick Heteroduplexes."""
+        from .examples import braf_ctce_2005_items
+        self._load_example(braf_ctce_2005_items)
+        self.het_check.setChecked(True)
+        self.statusBar().showMessage(
+            "BRAF exon 15, Hinselwood, Abrahamsen & Ekstrom 2005: V600E and "
+            "D594G on the 3'-clamped CTCE fragment, heteroduplexes shown "
+            "(untick other pairs: the curves need 1-2 pairs)", 8000)
 
     def _load_example_braf_v600e(self):
         """Add the BRAF V600E (c.1799T>A) wt/mut pair."""
