@@ -2,10 +2,10 @@
 
 ## 2026-12-23 (home): Simulated CE window, boxed Heteroduplexes tick — where to pick up
 
-Branch `main`, **commits NOT pushed** from `fb07632` (Heteroduplexes tick
-in a framed box), `da84544` (Simulated CE) on, incl. the T9 peak shape. The home PC's GitHub key is
-Limoncello's deploy key, read-only here; push from a machine with write
-access first, or the work copy diverges. Tests: 191 pass
+Branch `main`, all pushed (`fb07632` .. `ac007d3`). The home PC pushes
+with its own MeltScope deploy key (`~/.ssh/id_ed25519_meltscope`, host
+alias `github-meltscope` in `~/.ssh/config`, read/write on this repo only).
+Tests: 191 pass
 (`QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q`, ~4 min).
 
 ### Done
