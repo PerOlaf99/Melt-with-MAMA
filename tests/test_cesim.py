@@ -157,12 +157,13 @@ def test_indel_is_refused():
 
 
 def test_trace_csv(pred):
-    text = cesim.trace_csv(cesim.simulate(pred))
+    sim = cesim.simulate(pred)
+    text = cesim.trace_csv(sim)
     lines = text.splitlines()
     assert lines[0] == "time_min,signal"
     rel = cesim.trace_csv(cesim.simulate(pred, spacing="melting"))
     assert rel.splitlines()[0] == "relative_elution,signal"
-    assert len(lines) == cesim.N_POINTS + 1
+    assert len(lines) == len(sim["x"]) + 1
 
 
 def test_window_from_main_window(monkeypatch):
@@ -205,11 +206,17 @@ def test_window_from_main_window(monkeypatch):
     win.close()
 
 
-def test_run_model_reproduces_the_braf_2005_run():
-    """The run model gives back the elution times it was fitted on (BRAF
-    exon 15, Hinselwood et al. 2005, Fig. 3)."""
-    for dtm, minutes, what in cesim.RUN_CALIBRATION:
-        assert abs(cesim.run_time(dtm) - minutes) < 0.05, what
+def test_run_model_reproduces_both_runs():
+    """The joint run model gives back the elution times it was fitted on:
+    BRAF exon 15 (Hinselwood et al. 2005, Fig. 3) and GSTP1 rs1695 (OY
+    plate T9), within 0.2 min, rms about 0.12."""
+    errs = []
+    for run, r in cesim.RUNS.items():
+        for dtm, minutes, what in r["calibration"]:
+            e = cesim.run_time(dtm, run=run) - minutes
+            assert abs(e) < 0.2, what
+            errs.append(e)
+    assert math.sqrt(sum(e * e for e in errs) / len(errs)) < 0.13
 
 
 def test_run_model_on_the_braf_d594g_example():
@@ -219,10 +226,10 @@ def test_run_model_on_the_braf_d594g_example():
     pred = it.predicted_peaks(0.013)
     sim = cesim.simulate(pred, 0.5)
     t = {p["label"]: p["pos"] for p in sim["peaks"]}
-    assert abs(t["A/A"] - 32.2) < 0.05          # wild type (peak B)
-    assert abs(t["G/G"] - 31.8) < 0.05          # mutant homoduplex (A)
-    assert abs(t["G\u00b7T"] - 35.0) < 0.05     # heteroduplexes (G, H)
-    assert abs(t["A\u00b7C"] - 35.5) < 0.05
+    assert abs(t["A/A"] - 32.2) < 0.2           # wild type (peak B)
+    assert abs(t["G/G"] - 31.8) < 0.2           # mutant homoduplex (A)
+    assert abs(t["G\u00b7T"] - 35.0) < 0.2      # heteroduplexes (G, H)
+    assert abs(t["A\u00b7C"] - 35.5) < 0.2
     wt = [p for p in sim["peaks"] if p["label"] == "A/A"][0]
     assert wt["dtm"] == 0.0
 
@@ -232,10 +239,21 @@ def test_run_temperature_merges_at_both_ends(pred):
         ts = [p["pos"] for p in cesim.simulate(pred, run_temp=temp)["peaks"]]
         return max(ts) - min(ts)
     assert spread(0.0) > 1.0                    # resolved at calibration
-    assert spread(-6.0) < 0.3 * spread(0.0)     # too cold: nothing melts
-    assert spread(6.0) < 0.3 * spread(0.0)      # too hot: everything melts
+    assert spread(-8.0) < 0.3 * spread(0.0)     # too cold: nothing melts
+    assert spread(12.0) < 0.3 * spread(0.0)     # too hot: everything melts
     # homoduplexes close together, heteroduplexes well behind them
     ps = cesim.simulate(pred)["peaks"]
     homo = sorted(p["pos"] for p in ps if p["kind"] == "homoduplex")
     het = sorted(p["pos"] for p in ps if p["kind"] == "heteroduplex")
     assert het[0] - homo[1] > homo[1] - homo[0]
+
+
+def test_t9_preset_and_rs1695_homoduplex_gap():
+    """The T9 preset: the same dTm in T9 minutes, shorter time scale; the
+    rs1695 homoduplex gap (measured 0.88 min) is no longer squeezed."""
+    rs = cesim.RUNS["run_t9"]["calibration"]
+    gap = cesim.run_time(0.0, run="run_t9") - cesim.run_time(3.009,
+                                                            run="run_t9")
+    assert 0.5 < gap < 1.0
+    assert cesim.run_time(0.0, run="run_t9") < cesim.run_time(0.0)
+    assert "run_t9" in cesim.SPACINGS and rs[1][1] == 22.78

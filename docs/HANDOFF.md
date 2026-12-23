@@ -70,8 +70,16 @@ access first, or the work copy diverges. Tests: 191 pass
   times; trust the pattern (homos together, hets minutes later).
 - A↔T SNPs: no A·A / T·T mismatch data, both hets get the placeholder and
   one time, too late (V600E model 36.4 min vs observed 34.0 / 34.4).
-- Next for the run model: fit on BRAF + rs1695 T9 together, to fix the
-  homoduplex gap BRAF alone sets too small.
+- **Run model refitted on BRAF + rs1695 T9 together** (later on
+  12-23): R 0.263 and W 1.57 °C shared; per run T0 and run temperature —
+  BRAF T0 31.59 min, s −3.83 °C; T9 T0 21.87 min (scans/105), s −3.01 °C.
+  9 times, rms 0.12 min, worst 0.16; rs1695 homoduplex gap 0.64 min (0.88
+  measured; BRAF-only gave 0.38). Each fragment's R, W alone predicts the
+  other with rms 0.17–0.27. Two Spacing presets: "Run model: BRAF 2005
+  run" (`run`, default) and "Run model: OY rs1695 T9 run" (`run_t9`);
+  `cesim.RUNS` holds both with their calibration times. Minutes axis now
+  follows the peaks; run temperature ±12 °C (with W 1.57 a warmer run first
+  spreads, merges only at ~+12). Next: a third fragment with known times.
 - KRAS 2003 (Bjørheim et al., Electrophoresis 24:63) was read but not used
   for fitting: its Fig. 1 relative stabilities and peak order agree, but no
   reliable peak times can be read. More fragments (exported traces or peak

@@ -18,25 +18,38 @@ What is predicted
   peaks are seen", Hinselwood et al. 2005).
 * **Where** the peaks sit, three choices (``spacing``):
 
-  - ``"run"`` (default): a partial-melting run model calibrated on a real
-    CTCE run.  A duplex is slowed by the share of its melting domain that
-    is open at the run temperature, ``theta = 1 / (1 + exp(-(T - Tm) / W))``,
-    and elutes at ``t = T0 / (1 - R * theta)`` (minutes).  ``Tm`` enters as
-    each species' difference from the wildtype homoduplex at the variant
-    base (``dTm``), so the wildtype is one molecule whatever the variant.
-    Fitted on BRAF exon 15 (Hinselwood, Abrahamsen & Ekstrøm,
-    Electrophoresis 2005, 26:2553, Fig. 3; 3' clamp, MegaBACE 1000, cycling
-    49-46 / 46-43 deg C): wildtype 32.2 min, D594G mutant homoduplex 31.8,
-    heteroduplexes G.T 35.0 and A.C 35.5, V600E mutant homoduplex 32.4
-    (read off the figure, about +-0.1 min) give T0 = 31.78 min, R = 0.133,
-    W = 0.94 deg C and the run 2.13 deg C below the wildtype's site Tm; the
-    fit is within 0.01 min.  The V600E heteroduplexes (A.A / T.T, no
-    mismatch data, placeholder in hetmelt) were left out.  This reproduces
-    what the papers show: the two homoduplexes close together, in line with
-    their Tm difference (Fig. 2B: linear, R^2 = 0.96), and the
-    heteroduplexes minutes later.  It is one fragment's run: other fragments
-    and run conditions shift the times.  ``run_temp`` moves the run
-    temperature from the calibrated one: colder, nothing melts and every
+  - ``"run"`` (default) and ``"run_t9"``: a partial-melting run model
+    fitted on two real CTCE runs.  A duplex is slowed by the share of its
+    melting domain that is open at the run temperature,
+    ``theta = 1 / (1 + exp(-(T - Tm) / W))``, and elutes at
+    ``t = T0 / (1 - R * theta)`` (minutes).  ``Tm`` enters as each
+    species' difference from the wildtype homoduplex at the variant base
+    (``dTm``), so the wildtype is one molecule whatever the variant.
+    ``R`` and ``W``, how the duplexes respond to melting, are shared by both
+    runs; each run has its own time scale ``T0`` and its own run
+    temperature (``s`` = run temperature - wildtype site Tm), the two
+    presets:
+
+    * ``"run"``: BRAF exon 15 (Hinselwood, Abrahamsen & Ekstrøm,
+      Electrophoresis 2005, 26:2553, Fig. 3; 3' clamp, MegaBACE 1000):
+      wildtype 32.2 min, D594G mutant homoduplex 31.8, heteroduplexes G.T
+      35.0 and A.C 35.5, V600E mutant homoduplex 32.4 (read off the figure,
+      about +-0.1 min).  The V600E heteroduplexes (A.A / T.T, no mismatch
+      data) were left out.
+    * ``"run_t9"``: GSTP1 rs1695 A>G, Per's primers, 5' clamp, OY plate
+      T9 (``OY_rs1695_T9_270910Run01``, MegaBACE): medians of 42
+      heterozygotes, scans / 105 = 21.90, 22.78, 24.64, 25.55 min (G/G,
+      A/A, G.T, A.C).
+
+    Joint fit (6 parameters, 9 times): R = 0.263, W = 1.57 deg C;
+    BRAF T0 31.59 min, run 3.83 deg C below the wildtype's site Tm; T9 T0
+    21.87 min, 3.01 below; rms 0.12 min, worst 0.16.  Fitted on BRAF alone
+    the model put the rs1695 homoduplexes 0.38 min apart against 0.88
+    measured; the joint fit gives 0.64.  Each fragment's shape parameters
+    alone predict the other with rms 0.17-0.27 min.  It is two fragments:
+    for others the pattern (homoduplexes close, heteroduplexes minutes
+    later) is what to read, not the exact minutes.  ``run_temp`` moves the
+    run temperature from the preset's: colder, nothing melts and every
     duplex runs together; hotter, everything melts and they merge again.
   - ``"melting"``: elution in proportion to the drop in Tm at the variant
     base from the first peak, as a share of the whole span
@@ -44,7 +57,7 @@ What is predicted
   - ``"typical"``: the median observed layout ``pattern_empirical``
     (0 / 0.27 / 0.82 / 1, Homo1 to the last heteroduplex).
 
-  ``"run"`` gives minutes; the other two relative elution (first peak = 0,
+  The run models give minutes; the other two relative elution (first peak = 0,
   last = 1).
 
 Scale and shape
@@ -77,20 +90,37 @@ import random
 #: Sum of the four duplex peak heights (each 10 for a 50/50 sample).
 SCALE = 40.0
 
-#: Run model, fitted on BRAF exon 15 (Hinselwood et al. 2005, Fig. 3).
-RUN_T0 = 31.78        # min, elution with nothing melted
-RUN_R = 0.133         # slowing of a fully melted domain
-RUN_W = 0.94          # deg C, width of the melting transition
-RUN_S = -2.13         # deg C, calibrated run temperature - wildtype site Tm
-RUN_TEMP_RANGE = 6.0  # deg C, run_temp is clamped to +- this
-#: The times the run model was fitted on: (dTm from wildtype, min, what).
-RUN_CALIBRATION = (
-    (0.0, 32.2, "wildtype homoduplex"),
-    (2.834, 31.8, "D594G mutant homoduplex G/G"),
-    (-2.896, 35.0, "D594G heteroduplex G.T"),
-    (-3.377, 35.5, "D594G heteroduplex A.C"),
-    (-0.468, 32.4, "V600E mutant homoduplex A/A"),
-)
+#: Run model, fitted jointly on BRAF exon 15 (Hinselwood et al. 2005,
+#: Fig. 3) and GSTP1 rs1695 (OY plate T9).  Shared by both runs:
+RUN_R = 0.2630        # slowing of a fully melted domain
+RUN_W = 1.566         # deg C, width of the melting transition
+RUN_TEMP_RANGE = 12.0  # deg C, run_temp is clamped to +- this
+#: Per run: T0 (min, elution with nothing melted), s (deg C, run
+#: temperature - wildtype site Tm), and the times fitted on
+#: (dTm from wildtype, min, what).
+RUNS = {
+    "run": {
+        "label": "BRAF exon 15, Hinselwood et al. 2005",
+        "t0": 31.589, "s": -3.828,
+        "calibration": (
+            (0.0, 32.2, "BRAF wildtype homoduplex"),
+            (2.834, 31.8, "BRAF D594G mutant homoduplex G/G"),
+            (-2.896, 35.0, "BRAF D594G heteroduplex G.T"),
+            (-3.377, 35.5, "BRAF D594G heteroduplex A.C"),
+            (-0.468, 32.4, "BRAF V600E mutant homoduplex A/A"))},
+    "run_t9": {
+        "label": "GSTP1 rs1695, OY plate T9",
+        "t0": 21.870, "s": -3.009,
+        "calibration": (
+            (3.009, 21.90, "rs1695 G/G (Homo1)"),
+            (0.0, 22.78, "rs1695 A/A wildtype (Homo2)"),
+            (-2.690, 24.64, "rs1695 G.T (Het1)"),
+            (-3.228, 25.55, "rs1695 A.C (Het2)"))},
+}
+#: The BRAF preset, kept under the old names.
+RUN_T0 = RUNS["run"]["t0"]
+RUN_S = RUNS["run"]["s"]
+RUN_CALIBRATION = RUNS["run"]["calibration"]
 
 #: Peak shape measured on real CTCE peaks: OY rs1695 plate T9
 #: (OY_rs1695_T9_270910Run01, MegaBACE, 1.75 scans/s), 198 sample peaks
@@ -117,19 +147,22 @@ SATELLITES_SCANS = ((6.4, 0.15), (23.0, 0.13))
 SATELLITES = {unit: tuple((d * sc, r) for d, r in SATELLITES_SCANS)
               for unit, sc in (("min", SCAN_MIN), ("rel", SCAN_REL))}
 #: Static single-strand peak: where (per unit) and how high.
-SS_POS = {"min": 33.3, "rel": -0.30}
+SS_POS = {"min": 33.3, "rel": -0.30}   # min: in the BRAF run (x T0/31.589)
 SS_HEIGHT = 4.0
 #: x range drawn (per unit), and points.
-X_RANGE = {"min": (RUN_T0 - 1.2, RUN_T0 / (1.0 - RUN_R) + 1.6),
-           "rel": (-0.45, 1.35)}
-N_POINTS = 3400      # about four points per scan
+#: (minutes: around the peaks, at least MIN_SPAN wide)
+X_RANGE = {"rel": (-0.45, 1.35)}
+MIN_SPAN = 6.0
+N_POINTS = 3400      # relative axis; minutes: four points per scan
 #: Where the duplexes collapse to at zero separation (relative modes).
 CENTRE = 0.45
 
-SPACINGS = ("run", "melting", "typical")
+SPACINGS = ("run", "run_t9", "melting", "typical")
 AXIS_NOTES = {
-    "run": "elution time (min), run model calibrated on BRAF exon 15 "
-           "CTCE (Hinselwood et al. 2005)",
+    "run": "elution time (min), run model; times as in the BRAF exon 15 "
+           "run (Hinselwood et al. 2005)",
+    "run_t9": "elution time (min), run model; times as in the OY rs1695 "
+              "T9 run (scans / 105)",
     "melting": "relative elution (first peak = 0, last = 1), in proportion "
                "to the drop in Tm at the variant base",
     "typical": "relative elution (Homo1 = 0, last heteroduplex = 1): the "
@@ -145,14 +178,16 @@ def mass_action(mut_fraction: float) -> dict:
     return {"wt_homo": w * w, "mut_homo": f * f, "het": f * w}
 
 
-def run_time(dtm: float, run_temp: float = 0.0) -> float:
-    """Elution time (min) in the calibrated run of a duplex whose Tm at the
-    variant base is *dtm* deg C above the wildtype's (negative: less
-    stable), with the run *run_temp* deg C warmer than calibrated."""
-    s = RUN_S + max(-RUN_TEMP_RANGE, min(RUN_TEMP_RANGE, float(run_temp)))
+def run_time(dtm: float, run_temp: float = 0.0, run: str = "run") -> float:
+    """Elution time (min) in the run preset *run* (``"run"`` BRAF 2005,
+    ``"run_t9"`` OY rs1695 T9) of a duplex whose Tm at the variant base is
+    *dtm* deg C above the wildtype's (negative: less stable), with the run
+    *run_temp* deg C warmer than the preset."""
+    r = RUNS[run]
+    s = r["s"] + max(-RUN_TEMP_RANGE, min(RUN_TEMP_RANGE, float(run_temp)))
     z = (s - dtm) / RUN_W
     theta = 1.0 / (1.0 + math.exp(-z)) if z > -700 else 0.0
-    return RUN_T0 / (1.0 - RUN_R * theta)
+    return r["t0"] / (1.0 - RUN_R * theta)
 
 
 def _emg(t, sigma, tau):
@@ -201,8 +236,9 @@ def simulate(pred: dict, mut_fraction: float = 0.5, separation: float = 1.0,
     """Simulated CTCE trace of the SNV prediction *pred*
     (:func:`varmelt.hetmelt.predict_pair`).
 
-    *mut_fraction*: mutant allele share 0..1.  *spacing*: ``"run"``
-    (calibrated run model, minutes; *run_temp* deg C warmer or colder than
+    *mut_fraction*: mutant allele share 0..1.  *spacing*: ``"run"`` or
+    ``"run_t9"`` (run model with the BRAF 2005 or the OY T9 run's times,
+    minutes; *run_temp* deg C warmer or colder than
     calibrated), ``"melting"`` or ``"typical"`` (relative elution;
     *separation* 1 = as computed, 0 = every duplex in one peak, up to 1.5).
     *detection*: the smallest share taken as seen (0.01 = 1 %); peaks under
@@ -221,7 +257,8 @@ def simulate(pred: dict, mut_fraction: float = 0.5, separation: float = 1.0,
                          "heteroduplex model")
     if spacing not in SPACINGS:
         raise ValueError(f"spacing must be one of {', '.join(SPACINGS)}")
-    unit = "min" if spacing == "run" else "rel"
+    is_run = spacing in RUNS
+    unit = "min" if is_run else "rel"
     ref = (pred.get("variant") or {}).get("ref")
     amounts = mass_action(mut_fraction)
     species = pred["species"]
@@ -243,8 +280,8 @@ def simulate(pred: dict, mut_fraction: float = 0.5, separation: float = 1.0,
             frac = amounts["het"]
         dtm = (s["tm_site"] - wt_tm) if isinstance(
             s.get("tm_site"), (int, float)) else 0.0
-        if spacing == "run":
-            pos = run_time(dtm, run_temp)
+        if is_run:
+            pos = run_time(dtm, run_temp, spacing)
         else:
             base = model[k] if spacing == "melting" and k < len(model) \
                 else by_name.get(s["name"], CENTRE)
@@ -255,17 +292,26 @@ def simulate(pred: dict, mut_fraction: float = 0.5, separation: float = 1.0,
             "dtm": dtm, "pos": pos, "fraction": frac,
             "height": SCALE * frac, "detected": frac >= detection,
         })
-    x0, x1 = X_RANGE[unit]
-    step = (x1 - x0) / (N_POINTS - 1)
-    xs = [x0 + i * step for i in range(N_POINTS)]
-    ys = [0.0] * N_POINTS
+    ss_pos = (SS_POS["min"] * RUNS[spacing]["t0"] / RUNS["run"]["t0"]
+              if is_run else SS_POS["rel"])
+    if is_run:
+        ts = [pk["pos"] for pk in peaks] + ([ss_pos] if front else [])
+        x0 = min(ts) - 1.2
+        x1 = max(max(ts) + 1.6, x0 + MIN_SPAN)
+        n_pts = int((x1 - x0) / SCAN_MIN * 4) + 1
+    else:
+        x0, x1 = X_RANGE[unit]
+        n_pts = N_POINTS
+    step = (x1 - x0) / (n_pts - 1)
+    xs = [x0 + i * step for i in range(n_pts)]
+    ys = [0.0] * n_pts
     sigma, tau = SHAPE[unit]
 
     def add(pos, height):
         if height <= 0:
             return
         i0 = max(0, int((pos - 10 * sigma - x0) / step))
-        i1 = min(N_POINTS, int((pos + 32 * tau - x0) / step) + 2)
+        i1 = min(n_pts, int((pos + 32 * tau - x0) / step) + 2)
         for i in range(i0, i1):
             ys[i] += peak_shape(xs[i], pos, height, unit)
 
@@ -275,21 +321,21 @@ def simulate(pred: dict, mut_fraction: float = 0.5, separation: float = 1.0,
             for d, r in SATELLITES[unit]:
                 add(pk["pos"] + d, pk["height"] * r)
     if front:
-        add(SS_POS[unit], SS_HEIGHT)
+        add(ss_pos, SS_HEIGHT)
     det_h = SCALE * max(detection, 1e-6)
     sd = det_h / 3.0
     if noise:
         rnd = random.Random(seed)
         ys = [y + rnd.gauss(0.0, sd) for y in ys]
     return {"x": xs, "y": ys, "unit": unit, "peaks": peaks,
-            "front": ({"pos": SS_POS[unit], "height": SS_HEIGHT}
+            "front": ({"pos": ss_pos, "height": SS_HEIGHT}
                       if front else None),
             "noise_sd": sd if noise else 0.0,
             "detection_height": det_h,
             "scale": SCALE,
             "spacing": spacing,
             "span_tm": span_tm,
-            "run_temp": float(run_temp) if spacing == "run" else None,
+            "run_temp": float(run_temp) if is_run else None,
             "axis_note": AXIS_NOTES[spacing],
             "order": pred.get("order", ""),
             "warnings": list(pred.get("warnings") or [])}

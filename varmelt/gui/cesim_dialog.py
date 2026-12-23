@@ -246,13 +246,15 @@ class SimulatedCEDialog(QDialog):
         sp = QHBoxLayout()
         sp.addWidget(QLabel("Spacing"))
         self.spacing_combo = QComboBox()
-        self.spacing_combo.addItem("Run model (BRAF 2005 calibration)", "run")
+        self.spacing_combo.addItem("Run model: BRAF 2005 run", "run")
+        self.spacing_combo.addItem("Run model: OY rs1695 T9 run", "run_t9")
         self.spacing_combo.addItem("From melting (linear in ΔTm)", "melting")
         self.spacing_combo.addItem("Typical observed layout", "typical")
         self.spacing_combo.setToolTip(
             "Run model: a duplex is slowed by the share of its melting "
-            "domain that is open at the run temperature; fitted on a real "
-            "BRAF exon 15 CTCE run (Hinselwood et al. 2005), in minutes.  "
+            "domain that is open at the run temperature; fitted on two real "
+            "CTCE runs, BRAF exon 15 (Hinselwood et al. 2005) and GSTP1 "
+            "rs1695 (OY plate T9), in minutes as in either run.  "
             "From melting: each peak in proportion to its drop in Tm at the "
             "variant base.  Typical observed layout: the median spacing of "
             "published fragments (0 / 0.27 / 0.82 / 1).")
@@ -384,9 +386,10 @@ class SimulatedCEDialog(QDialog):
 
     def _refresh(self, *_):
         spacing = self.spacing_combo.currentData()
-        self._setup_slider("run" if spacing == "run" else "rel")
+        is_run = spacing in cesim.RUNS
+        self._setup_slider("run" if is_run else "rel")
         v = self.sep_slider.value()
-        if spacing == "run":
+        if is_run:
             self.sep_label.setText(f"{v / 10:+.1f} \u00b0C")
         else:
             self.sep_label.setText(f"{v} %")
@@ -400,15 +403,16 @@ class SimulatedCEDialog(QDialog):
             spacing=spacing)
         span = self.sim.get("span_tm")
         span_txt = f" (span {span:.2f} °C)" if span else ""
-        if self.sim["spacing"] == "run":
+        if self.sim["spacing"] in cesim.RUNS:
             self.basis.setText(
                 "Order from melting; sizes from mass action; times from a run "
-                "model calibrated on a real CTCE run (BRAF exon 15, "
-                "Hinselwood et al. 2005, Fig. 3: each species slowed by the "
-                "share of its melting domain open at the run temperature).  "
-                "It is one fragment's run: other fragments and run "
-                "conditions shift the times, the pattern (homoduplexes "
-                "together, heteroduplexes later) holds.")
+                "model fitted on two real CTCE runs (BRAF exon 15, Hinselwood "
+                "et al. 2005, and GSTP1 rs1695, OY plate T9; rms 0.12 min): "
+                "each species slowed by the share of its melting domain open "
+                "at the run temperature.  Minutes as in the "
+                f"{cesim.RUNS[self.sim['spacing']]['label']} run.  Two "
+                "fragments: for others read the pattern (homoduplexes close, "
+                "heteroduplexes minutes later), not the exact minutes.")
         elif self.sim["spacing"] == "melting":
             self.basis.setText(
                 "Order and spacing from melting: each peak elutes in "

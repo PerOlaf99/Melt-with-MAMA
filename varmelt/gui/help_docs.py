@@ -300,32 +300,31 @@ wt + mutant mix) gives in CTCE, in predicted elution order.
         shows the major peak shrink as the others grow.  Peaks have the CE
         shape: a sharp front (the sample stacks at injection) and a tail
         behind.</li>
-    <li><b>Spacing</b> (box beside the slider):
-        <i>Run model (BRAF 2005 calibration)</i>, the default, gives elution
-        times in minutes.  Each duplex is slowed by the share of its melting
-        domain that is open at the run temperature, from its Tm at the
-        variant base relative to the wild type.  The model was fitted on a
-        real CTCE run, BRAF exon 15 with the 3&prime; clamp (Hinselwood,
-        Abrahamsen &amp; Ekstr&oslash;m, <i>Electrophoresis</i> 2005, Fig. 3):
-        wild type 32.2&nbsp;min, D594G mutant homoduplex 31.8, its
-        heteroduplexes 35.0 and 35.5, V600E mutant homoduplex 32.4; it gives
-        them back within 0.05&nbsp;min.  It shows what real runs show: the two
-        homoduplexes close together, in line with their Tm difference (the
-        paper's Fig. 2B: linear, R&sup2; = 0.96), and the heteroduplexes
-        minutes later.  The slider is then the <b>Run temperature</b> against
-        the calibrated run: colder, less melts and every duplex runs
-        together; hotter, more melts, the heteroduplexes catch up and they
-        merge again.  It is one fragment's run, so other fragments and run
-        conditions shift the times; heteroduplexes of A&harr;T SNPs (no
-        A&middot;A / T&middot;T mismatch data) come out at one time and too
-        late (V600E: model 36.4&nbsp;min, observed 34.0 and 34.4).
-        Checked on a second fragment it was not fitted on, GSTP1 rs1695
-        (84&nbsp;bp, 5&prime; clamp; OY plate T9, 42 heterozygotes): the order
-        is right (G/G, A/A, G&middot;T, A&middot;C), the heteroduplexes come
-        within 0.15&nbsp;min (model +2.96 / +3.57&nbsp;min from Homo1,
-        measured +2.85 / +3.72), but the gap between the homoduplexes is too
-        small (0.38&nbsp;min against 0.90): the homoduplex spacing is the
-        weakest part.
+    <li><b>Spacing</b> (box beside the slider): the two <i>Run model</i>
+        choices, the default, give elution times in minutes.  Each duplex is
+        slowed by the share of its melting domain that is open at the run
+        temperature, from its Tm at the variant base relative to the wild
+        type.  The model is fitted on two real CTCE runs together: BRAF exon
+        15 with the 3&prime; clamp (Hinselwood, Abrahamsen &amp;
+        Ekstr&oslash;m, <i>Electrophoresis</i> 2005, Fig. 3: wild type
+        32.2&nbsp;min, D594G mutant homoduplex 31.8, its heteroduplexes 35.0
+        and 35.5, V600E mutant homoduplex 32.4) and GSTP1 rs1695 with the
+        5&prime; clamp (OY plate T9, medians of 42 heterozygotes: G/G 21.90,
+        A/A 22.78, G&middot;T 24.64, A&middot;C 25.55&nbsp;min).  How the
+        duplexes respond to melting is shared; each run has its own time
+        scale and run temperature, so <i>Run model: BRAF 2005 run</i> and
+        <i>Run model: OY rs1695 T9 run</i> show the same prediction in the
+        minutes of either run.  It gives back all nine times with an rms of
+        0.12&nbsp;min (worst 0.16).  Fitted on BRAF alone, the rs1695
+        homoduplexes came out 0.38&nbsp;min apart against 0.88 measured; the
+        joint fit gives 0.64.  The slider is then the <b>Run temperature</b>
+        against the chosen run (&plusmn;12&nbsp;&deg;C): colder, less melts and
+        every duplex runs together; warmer, the peaks first spread further
+        apart, then everything melts and they merge again.  Two fragments are
+        not many: for other fragments read the pattern (homoduplexes close,
+        heteroduplexes minutes later), not the exact minutes.
+        Heteroduplexes of A&harr;T SNPs (no A&middot;A / T&middot;T mismatch
+        data) come out at one time and too late.
         <i>From melting (linear in &Delta;Tm)</i> places each peak in
         proportion to its drop in Tm from the first peak, and <i>Typical
         observed layout</i> draws the median spacing of published fragments
