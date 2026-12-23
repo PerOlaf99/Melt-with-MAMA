@@ -319,6 +319,13 @@ wt + mutant mix) gives in CTCE, in predicted elution order.
         conditions shift the times; heteroduplexes of A&harr;T SNPs (no
         A&middot;A / T&middot;T mismatch data) come out at one time and too
         late (V600E: model 36.4&nbsp;min, observed 34.0 and 34.4).
+        Checked on a second fragment it was not fitted on, GSTP1 rs1695
+        (84&nbsp;bp, 5&prime; clamp; OY plate T9, 42 heterozygotes): the order
+        is right (G/G, A/A, G&middot;T, A&middot;C), the heteroduplexes come
+        within 0.15&nbsp;min (model +2.96 / +3.57&nbsp;min from Homo1,
+        measured +2.85 / +3.72), but the gap between the homoduplexes is too
+        small (0.38&nbsp;min against 0.90): the homoduplex spacing is the
+        weakest part.
         <i>From melting (linear in &Delta;Tm)</i> places each peak in
         proportion to its drop in Tm from the first peak, and <i>Typical
         observed layout</i> draws the median spacing of published fragments
@@ -334,7 +341,12 @@ wt + mutant mix) gives in CTCE, in predicted elution order.
         height of a homoduplex at the limit, and <b>Noise</b> is scaled so it
         stands three noise spreads high.  <b>Height zoom</b> magnifies small
         heteroduplexes beside a large wildtype peak.  <b>Taq stutter / +A</b>
-        adds a shoulder behind every peak, <b>Single-strand peak</b> a small
+        (on by default) adds the two satellites every real peak has, measured
+        on OY rs1695 plate T9 for homo- and heteroduplexes alike: a shoulder
+        of 15&nbsp;% 6 scans behind and a satellite of about 13&nbsp;% 23 scans
+        behind (one scan is 1/105&nbsp;min).  The peak shape itself is
+        measured there too: about 3 scans from 10&nbsp;% to the top, 2 back
+        down to half. <b>Single-strand peak</b> a small
         peak that does not move with temperature.</li>
     <li>The table lists each peak with its Tm at the variant base and its
         share; <b>Save image&hellip;</b>, <b>Save trace CSV&hellip;</b> and

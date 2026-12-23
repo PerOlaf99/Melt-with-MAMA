@@ -89,22 +89,41 @@ def test_fixed_scale_heights_add_up_to_40(pred):
         assert math.isclose(_apex_near(typ, pk["pos"]), 10.0, rel_tol=0.01)
 
 
-def test_peak_shape_sharp_front_long_tail():
+def test_peak_shape_sharp_front_short_tail():
+    """The shape measured on OY rs1695 T9 (medians): 10 % -> apex in about
+    2.9 scans, apex -> half height in about 2 scans."""
     pos, h = 0.5, 10.0
+    sc = cesim.SCAN_REL
     assert math.isclose(cesim.peak_shape(pos, pos, h), h, rel_tol=1e-3)
-    for d in (0.01, 0.02, 0.03):
-        front = cesim.peak_shape(pos - d, pos, h)
-        tail = cesim.peak_shape(pos + d, pos, h)
+    for d in (1, 2, 3):
+        front = cesim.peak_shape(pos - d * sc, pos, h)
+        tail = cesim.peak_shape(pos + d * sc, pos, h)
         assert tail > front                    # falls faster in front
-    assert cesim.peak_shape(pos - 0.03, pos, h) < 0.02 * h
-    assert cesim.peak_shape(pos + 0.03, pos, h) > 0.2 * h
+
+    def cross(level, step):
+        d = 0.0
+        while cesim.peak_shape(pos + d * sc, pos, h) > level * h:
+            d += step
+        return abs(d)
+    assert 2.0 < cross(0.1, -0.01) < 3.5       # rise from 10 %, scans
+    assert 1.5 < cross(0.5, 0.01) < 3.0        # fall to half height
+    assert cesim.peak_shape(pos + 20 * sc, pos, h) < 0.01 * h   # short tail
     assert cesim.peak_shape(-5.0, pos, h) == 0.0     # far ahead: no overflow
+    # the same in minutes
+    m = cesim.SCAN_MIN
+    assert cesim.peak_shape(30.0 + 2 * m, 30.0, h, "min") > 0.4 * h
+    assert cesim.peak_shape(30.0 - 3 * m, 30.0, h, "min") < 0.1 * h
 
 
 def test_stutter_and_front(pred):
-    st = cesim.simulate(pred, 0.5, stutter=True)
+    st = cesim.simulate(pred, 0.5)                     # on by default
     pk = st["peaks"][0]
-    assert _apex_near(st, pk["pos"], 0.005) < 10.0     # 8 % moved behind
+    assert math.isclose(_apex_near(st, pk["pos"], 0.005), 10.0, rel_tol=0.03)
+    for d, r in cesim.SATELLITES["min"]:               # satellites behind
+        assert _apex_near(st, pk["pos"] + d, 0.003) > 10.0 * r * 0.9
+    plain = cesim.simulate(pred, 0.5, stutter=False)
+    assert _apex_near(plain, pk["pos"] + cesim.SATELLITES["min"][1][0],
+                      0.003) < 0.5
     fr = cesim.simulate(pred, 0.3, front=True)
     pos = cesim.SS_POS["min"]
     assert fr["front"] == {"pos": pos, "height": cesim.SS_HEIGHT}

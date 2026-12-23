@@ -287,9 +287,13 @@ class SimulatedCEDialog(QDialog):
         self.noise_chk = QCheckBox("Noise")
         self.noise_chk.setChecked(True)
         self.stutter_chk = QCheckBox("Taq stutter / +A")
+        self.stutter_chk.setChecked(True)
+        sats = cesim.SATELLITES_SCANS
         self.stutter_chk.setToolTip(
-            f"A shoulder taking {int(cesim.STUTTER_SHARE * 100)} % of each peak's height "
-            "just behind it, as Taq leaves.")
+            f"The satellites every real peak has (measured on OY rs1695 T9, "
+            f"homo- and heteroduplexes alike): a Taq stutter / +A shoulder "
+            f"of {sats[0][1]:.0%} {sats[0][0]:g} scans behind and a "
+            f"satellite of {sats[1][1]:.0%} {sats[1][0]:g} scans behind.")
         self.front_chk = QCheckBox("Single-strand peak")
         self.front_chk.setToolTip(
             "A small single-strand DNA peak (marked X in the BRAF paper's "

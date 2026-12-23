@@ -53,10 +53,16 @@ Scale and shape
   :data:`SCALE` (40), so a 50/50 sample has four peaks of 10 and a peak's
   height is ``40 * share``.  The scale does not follow the tallest peak.
 * Every peak has the CE shape: a sharp front (the sample stacks at
-  injection) and an exponential tail behind it -- an exponentially
+  injection) and a short exponential tail behind it -- an exponentially
   modified Gaussian, normalised to its apex and placed with its apex at the
-  peak's time.  All species share it, so heights stand for shares.
-* Optional: a Taq stutter / +A shoulder behind every peak, a static
+  peak's time.  Its width is measured on real peaks (OY rs1695 plate T9,
+  see :data:`SHAPE_SCANS`): about 3 scans from 10 % to the top, 2 back
+  down to half.  All species share it, so heights stand for shares (on T9
+  heights and areas gave the same shares).
+* Taq stutter / +A satellites behind every peak, as on T9 (on by
+  default): a shoulder of 15 % 6 scans behind and a satellite of 13 % 23
+  scans behind.  The main peak keeps its 40-scale height (on T9 the main
+  peaks alone gave the mass-action shares).  Optional: a static
   single-strand peak (it does not move with temperature), and baseline
   noise scaled so that a peak at the detection limit stands three noise
   spreads high.
@@ -86,18 +92,37 @@ RUN_CALIBRATION = (
     (-0.468, 32.4, "V600E mutant homoduplex A/A"),
 )
 
-#: Peak shape: Gaussian front sigma and exponential tail tau, per unit.
-SHAPE = {"min": (0.03, 0.10), "rel": (0.008, 0.028)}
-#: Taq stutter / +A shoulder: this share of each peak, this far behind it.
-STUTTER_SHARE = 0.08
-STUTTER_OFFSET = {"min": 0.22, "rel": 0.06}
+#: Peak shape measured on real CTCE peaks: OY rs1695 plate T9
+#: (OY_rs1695_T9_270910Run01, MegaBACE, 1.75 scans/s), 198 sample peaks
+#: with signal/noise > 30, each fitted as three copies of one shape: the
+#: main peak, a Taq stutter / +A shoulder and a far satellite.  Medians, in
+#: scans: front sigma 0.9, tail tau 2.7; shoulder 15 % of the main peak
+#: 6.4 scans behind, far satellite 18 % (area; spread over 18-28 scans,
+#: drawn 13 % high) 23 scans behind (R^2 0.96-0.98).
+#: Homo- and heteroduplexes alike: heteroduplexes are slightly wider
+#: (sigma 1.0 against 0.83) and carry the same satellites.  Directly: 10 %
+#: -> apex in 2.9 scans, apex -> half height in 2.0.  The main peaks alone
+#: gave the mass-action shares in 42 heterozygotes (0.24/0.26/0.25/0.25).
+#: One scan is 1/105 min; on the
+#: relative axis one scan is 1/390 of the span (OY: Homo1 -> last
+#: heteroduplex 390 scans).
+SCAN_MIN = 1.0 / (1.75 * 60.0)
+SCAN_REL = 1.0 / 390.0
+SHAPE_SCANS = (0.9, 2.7)
+SHAPE = {"min": tuple(v * SCAN_MIN for v in SHAPE_SCANS),
+         "rel": tuple(v * SCAN_REL for v in SHAPE_SCANS)}
+#: Satellites of every peak, (scans behind, height against the main peak):
+#: the Taq stutter / +A shoulder and the far satellite, as on T9.
+SATELLITES_SCANS = ((6.4, 0.15), (23.0, 0.13))
+SATELLITES = {unit: tuple((d * sc, r) for d, r in SATELLITES_SCANS)
+              for unit, sc in (("min", SCAN_MIN), ("rel", SCAN_REL))}
 #: Static single-strand peak: where (per unit) and how high.
 SS_POS = {"min": 33.3, "rel": -0.30}
 SS_HEIGHT = 4.0
 #: x range drawn (per unit), and points.
 X_RANGE = {"min": (RUN_T0 - 1.2, RUN_T0 / (1.0 - RUN_R) + 1.6),
            "rel": (-0.45, 1.35)}
-N_POINTS = 1400
+N_POINTS = 3400      # about four points per scan
 #: Where the duplexes collapse to at zero separation (relative modes).
 CENTRE = 0.45
 
@@ -170,7 +195,7 @@ def peak_shape(x, pos, height, unit="rel"):
 
 def simulate(pred: dict, mut_fraction: float = 0.5, separation: float = 1.0,
              detection: float = 0.01, noise: bool = False,
-             stutter: bool = False, front: bool = False,
+             stutter: bool = True, front: bool = False,
              seed: int = 1, spacing: str = "run",
              run_temp: float = 0.0) -> dict:
     """Simulated CTCE trace of the SNV prediction *pred*
@@ -234,16 +259,23 @@ def simulate(pred: dict, mut_fraction: float = 0.5, separation: float = 1.0,
     step = (x1 - x0) / (N_POINTS - 1)
     xs = [x0 + i * step for i in range(N_POINTS)]
     ys = [0.0] * N_POINTS
+    sigma, tau = SHAPE[unit]
+
+    def add(pos, height):
+        if height <= 0:
+            return
+        i0 = max(0, int((pos - 10 * sigma - x0) / step))
+        i1 = min(N_POINTS, int((pos + 32 * tau - x0) / step) + 2)
+        for i in range(i0, i1):
+            ys[i] += peak_shape(xs[i], pos, height, unit)
+
     for pk in peaks:
-        main = pk["height"] * ((1.0 - STUTTER_SHARE) if stutter else 1.0)
-        for i, x in enumerate(xs):
-            ys[i] += peak_shape(x, pk["pos"], main, unit)
-            if stutter:
-                ys[i] += peak_shape(x, pk["pos"] + STUTTER_OFFSET[unit],
-                                    pk["height"] * STUTTER_SHARE, unit)
+        add(pk["pos"], pk["height"])
+        if stutter:
+            for d, r in SATELLITES[unit]:
+                add(pk["pos"] + d, pk["height"] * r)
     if front:
-        for i, x in enumerate(xs):
-            ys[i] += peak_shape(x, SS_POS[unit], SS_HEIGHT, unit)
+        add(SS_POS[unit], SS_HEIGHT)
     det_h = SCALE * max(detection, 1e-6)
     sd = det_h / 3.0
     if noise:

@@ -2,8 +2,8 @@
 
 ## 2026-12-23 (home): Simulated CE window, boxed Heteroduplexes tick — where to pick up
 
-Branch `main`, **two commits NOT pushed**: `fb07632` (Heteroduplexes tick
-in a framed box) and `da84544` (Simulated CE). The home PC's GitHub key is
+Branch `main`, **commits NOT pushed** from `fb07632` (Heteroduplexes tick
+in a framed box), `da84544` (Simulated CE) on, incl. the T9 peak shape. The home PC's GitHub key is
 Limoncello's deploy key, read-only here; push from a machine with write
 access first, or the work copy diverges. Tests: 191 pass
 (`QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q`, ~4 min).
@@ -46,11 +46,32 @@ access first, or the work copy diverges. Tests: 191 pass
   - Tests: `tests/test_cesim.py` (14), incl. the calibration times and the
     D594G example.
 
+- **Peak shape measured on real peaks** (OY rs1695 plate T9,
+  `OY_rs1695_T9_270910Run01`, 198 peaks SNR > 30, three copies of one EMG
+  shape, R² 0.96-0.98): sigma 0.9 scans, tail tau 2.7, Taq stutter / +A
+  shoulder 15 % 6.4 scans behind, far satellite (area 18 %, spread 18-28
+  scans, drawn 13 % high) 23 scans behind; 1 scan = 1/105 min, 1/390 of the
+  relative span. Heteroduplexes look like homoduplexes (same satellites,
+  sigma 1.0 vs 0.83). Satellites on by default; the main peak keeps the
+  40-scale height. Main peaks alone gave mass-action shares in 42
+  heterozygotes (0.24/0.26/0.25/0.25); heteroduplexes average 0.88 of the
+  homoduplex geometric mean. Scripts were in the home scratchpad (not
+  kept): rerun the measurement on other plates if needed.
+- **rs1695 fragment** (Per's primers TGGTGGACATGGTGAATGACG* clamp /
+  TGCAGATGCTCACATAGTTGG; hg38 chr11:67,585,171-67,585,254, 84 bp, A>G at
+  48, 5' clamp): order G/G, A/A, G·T, A·C — right on T9 (A/A = Homo2, the
+  common hom-2). Run model from Homo1: +0.38 / +2.96 / +3.57 min; T9
+  measured +0.90 / +2.85 / +3.72. Hets good, homoduplex gap too small.
+  Project file on the home PC: `~/rs1695_GSTP1_CTCE.json` (MeltScope's
+  default clamp; OY's clamp sequence not known).
+
 ### Known limits / next
 - Calibrated on one fragment's run: other fragments / conditions shift the
   times; trust the pattern (homos together, hets minutes later).
 - A↔T SNPs: no A·A / T·T mismatch data, both hets get the placeholder and
   one time, too late (V600E model 36.4 min vs observed 34.0 / 34.4).
+- Next for the run model: fit on BRAF + rs1695 T9 together, to fix the
+  homoduplex gap BRAF alone sets too small.
 - KRAS 2003 (Bjørheim et al., Electrophoresis 24:63) was read but not used
   for fitting: its Fig. 1 relative stabilities and peak order agree, but no
   reliable peak times can be read. More fragments (exported traces or peak
