@@ -277,6 +277,16 @@ class MainWindow(QMainWindow):
         # would clutter the chart); the tick is kept while disabled, so the
         # curves come back when the user unticks the extra pairs
         self.het_check = QCheckBox("Heteroduplexes")
+        # a framed box, so the tick reads as a control among the buttons
+        self.het_check.setCursor(Qt.PointingHandCursor)
+        self.het_check.setStyleSheet(
+            "QCheckBox { font-weight: bold; padding: 3px 8px;"
+            " border: 1px solid #6fa84a; border-radius: 4px;"
+            " background: #f1f8ea; }"
+            "QCheckBox:hover { border-color: #3f7a22; }"
+            "QCheckBox:checked { background: #dcefcb; border-color: #3f7a22; }"
+            "QCheckBox:disabled { color: #8a8a8a; border-color: #c4c4c4;"
+            " background: #f2f2f2; }")
         self.het_check.toggled.connect(self._on_het_toggled)
         tools.addWidget(self.het_check)
         tools.addSpacing(12)
