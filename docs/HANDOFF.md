@@ -1,5 +1,37 @@
 # MeltScope handoff
 
+## 2026-12-24 (home): data-backed CE run model — start here
+
+All committed and pushed (main). What changed since the 12-23 section below
+(details further down in it):
+- **Simulated CE** (`varmelt/cesim.py`, `gui/cesim_dialog.py`): three
+  alleles; follows the pair drawn in the chart; single-strand peak a broad
+  Gaussian; injection normal/double, detection 0.3 %, practical-limit note;
+  primer peak at 0.81 × T0 (measured: Ekstrøm, Warren & Thilly 2012 Fig. 2).
+- **Run model refitted** on BRAF 2005 + rs1695 T9 + the BRCA1 series at 17
+  temperatures (Ekstrøm, Bjørheim & Thilly 2007 Fig. 3B): R 0.251, W 1.47;
+  new preset `run_brca1`; **Cycling ±** control (0–6 °C), checked without
+  refitting against BRCA1 run with 47–50 vs 47–59 °C cycles (gap ratio
+  0.46–0.55 model, 0.50–0.56 measured). Notes in the window: hot runs (the
+  measured gaps plateau at ~1/3), heteroduplex-gap spread (0.8–2×).
+- **Mismatch values** tested on the 27-fragment data: kras-fit stays (see
+  `docs/hetfit_2007/README.md`); recommend NOT applying the archive refit.
+- Papers used (in `~/Nedlastinger` on the home PC): `Braf_CTCE.pdf`,
+  `Kras_CTCE.pdf`, `1471-2156-8-54.pdf` (2007, 27 fragments),
+  `Theory_CTCE.pdf` (2012, separation principles).
+
+**Open / next**
+1. BRCA1's G·T heteroduplex separates too early in every model (43.5 °C:
+   ~40 s vs 17 s measured): needs a whole-domain melting measure instead of
+   the Tm at the variant base — the next research step towards a proper
+   heteroduplex-melting model (`docs/hetfit_2007/README.md`).
+2. Hot runs: the measured plateau (gaps stay at ~1/3 of max well above
+   Tm) is not modelled.
+3. Number of cycles (Fig. 4: gaps grow faster than linearly) — no control.
+4. BRAF V600E A·A / T·T: still the 4.0 placeholder, both hets at one time.
+5. Absolute gaps per fragment in a wide sweep are not predictable from the
+   site Tm (real gaps are much more even than the model's).
+
 ## 2026-12-23 (home): Simulated CE window, boxed Heteroduplexes tick — where to pick up
 
 Branch `main`, all pushed (`fb07632` .. `ac007d3`). The home PC pushes
@@ -230,9 +262,19 @@ Conclusion: melting gives the order, not the distance. SantaLucia NN picks
 up part of the sequence-context effect (r 0.6 within a mismatch class) but
 predicts positions worse.
 
+### Mismatch values tested on the 2007 fragments (12-24)
+`docs/hetfit_2007/` (data, scripts, README): kras-fit, a refit on the 24
+fragments, the archive refit, santalucia-nn and a hybrid, fitted on the gap
+ratios and validated on BRCA1 / BRAF / T9. **kras-fit stays** (out of
+sample no better model; independent data favour it); archive and NN are
+worse. Per-fragment heteroduplex-gap variation is not explained by mismatch
+type or NN context (r ≈ 0). Next: a whole-domain measure instead of the
+site Tm (see the README).
+
 ### Decisions waiting for Per
 1. **New default mismatch values** from the 2001-02 archive refit (domain
-   Tm): G·T 3.86, A·C 5.64, G·A 2.84, C·T 7.81, G·G 3.80, C·C 8.16 kcal/mol.
+   Tm) — 12-24: worse on the 2007 fragments and on BRAF/T9 than kras-fit,
+   recommend not applying: G·T 3.86, A·C 5.64, G·A 2.84, C·T 7.81, G·G 3.80, C·C 8.16 kcal/mol.
    Better or equal on 2007 (LOO 0.70 vs 0.81 min, site Tm), fits rs1695
    better, keeps every order; worse 2007 layout RMS with site Tm (0.18 vs
    0.11); best BRAF layout too. Changes the values Limoncello reads and the

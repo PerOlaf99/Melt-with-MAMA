@@ -1,0 +1,15 @@
+{
+  "app": "MeltScope",
+  "version": 1,
+  "na": 0.013,
+  "items": [
+    {
+      "kind": "pair",
+      "name": "GSTP1 rs1695 A>G (OY CTCE, 5' clamp on forward)",
+      "clamp": "5'",
+      "plot": true,
+      "wt": "TGGTGGACATGGTGAATGACGGCGTGGAGGACCTCCGCTGCAAATACATCTCCCTCATCTACACCAACTATGTGAGCATCTGCA",
+      "mut": "TGGTGGACATGGTGAATGACGGCGTGGAGGACCTCCGCTGCAAATACGTCTCCCTCATCTACACCAACTATGTGAGCATCTGCA"
+    }
+  ]
+}
