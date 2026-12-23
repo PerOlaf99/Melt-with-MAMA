@@ -1,5 +1,68 @@
 # MeltScope handoff
 
+## 2026-12-23 (home): Simulated CE window, boxed Heteroduplexes tick — where to pick up
+
+Branch `main`, **two commits NOT pushed**: `fb07632` (Heteroduplexes tick
+in a framed box) and `da84544` (Simulated CE). The home PC's GitHub key is
+Limoncello's deploy key, read-only here; push from a machine with write
+access first, or the work copy diverges. Tests: 191 pass
+(`QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q`, ~4 min).
+
+### Done
+- **Heteroduplexes tick** sits in a framed green box (grey while it cannot
+  be used), so it reads as a control next to − / + / Reset.
+- **Simulated CE** (`varmelt/cesim.py`, pure Python; window
+  `varmelt/gui/cesim_dialog.py`; button **Simulated CE…** beside
+  Heteroduplexes, Design ▸ Simulated CE of the selected pair…, Ctrl+E): the
+  expected electropherogram of a selected wt/mut SNV pair before primers are
+  ordered.
+  - Order from `hetmelt`; amounts from mass action for random re-annealing
+    (mutant homo f², wt homo (1−f)², each het f(1−f)); fixed height scale,
+    the four peaks always add up to 40 (10 each at 50/50; 95/5 →
+    36.1 / 0.1 / 1.9 / 1.9). Per pointed out the earlier window autoscaled
+    to the tallest peak, which hid this.
+  - CE peak shape: exponentially modified Gaussian (sharp front from
+    stacking at injection, tail behind), normalised to its apex.
+  - **Spacing, default "Run model (BRAF 2005 calibration)"**: t = T0 /
+    (1 − R·θ), θ = logistic((T_run − Tm)/W), Tm as each species' ΔTm at the
+    variant base from the wild type (the site Tm of the same wt molecule
+    differs between pairs, so absolute site Tm cannot be used). Fitted on
+    BRAF exon 15 times read off Hinselwood, Abrahamsen & Ekstrøm 2005
+    (Electrophoresis 26:2553) Fig. 3: wt 32.2, D594G mut homo 31.8, hets
+    35.0 / 35.5, V600E mut homo 32.4 min → T0 31.78 min, R 0.133, W 0.94 °C,
+    run 2.13 °C below wt site Tm; within 0.01 min (4 parameters, 5 points;
+    a straight line in ΔTm fitted twice as badly). The slider is then
+    **Run temperature**: colder → all run together, hotter → merge again.
+    Fig. 2B of the paper (homoduplex Δelution linear in calculated ΔTm,
+    R² 0.96) agrees with the homoduplex part.
+  - Other spacings: "From melting (linear in ΔTm)" (`pattern_model`) and
+    "Typical observed layout" (0 / 0.27 / 0.82 / 1), relative axis, slider =
+    Separation.
+  - Controls: mutant fraction slider + 50/25/10/5/1 % buttons, detection
+    limit (1 % default; dashed line, peaks below greyed), height zoom ×1-50,
+    noise, Taq stutter / +A, static single-strand peak. Table: Tm at site,
+    ΔTm vs wild type, elution, height (of 40), share. Save image / trace CSV
+    / copy table. Manual: help section on the heteroduplex curves.
+  - Tests: `tests/test_cesim.py` (14), incl. the calibration times and the
+    D594G example.
+
+### Known limits / next
+- Calibrated on one fragment's run: other fragments / conditions shift the
+  times; trust the pattern (homos together, hets minutes later).
+- A↔T SNPs: no A·A / T·T mismatch data, both hets get the placeholder and
+  one time, too late (V600E model 36.4 min vs observed 34.0 / 34.4).
+- KRAS 2003 (Bjørheim et al., Electrophoresis 24:63) was read but not used
+  for fitting: its Fig. 1 relative stabilities and peak order agree, but no
+  reliable peak times can be read. More fragments (exported traces or peak
+  tables from real runs) would let the run model be fitted across
+  fragments — the next step if Per sends them.
+- Next, if Per wants it (Per asked whether three variants can be simulated;
+  two alleles were built first): three alleles (3 homo + 6 hets, triangle
+  or two sliders for the fractions, co-elution flagged), then a design
+  ranking by heteroduplex separation. Ideas also offered: export a simulated
+  run for Limoncello, overlay a real trace, pool mode.
+
+
 ## 2026-12-22: heteroduplexes, 3' clamp fix, BRAF example (0.4.1) — where to pick up
 
 Branch `main`, all pushed (`fe8daf9`, `c2b695e`, `a65fe41`, `e6eb8d1`).
