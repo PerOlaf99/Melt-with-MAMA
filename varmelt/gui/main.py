@@ -289,6 +289,13 @@ class MainWindow(QMainWindow):
             " background: #f2f2f2; }")
         self.het_check.toggled.connect(self._on_het_toggled)
         tools.addWidget(self.het_check)
+        self.cesim_btn = QPushButton("Simulated CE…")
+        self.cesim_btn.setToolTip(
+            "Open the expected CTCE electropherogram of the selected wt/mut "
+            "pair: its four duplex peaks in predicted order, with a slider "
+            "for the mutant fraction (mass action).")
+        self.cesim_btn.clicked.connect(self._open_simulated_ce)
+        tools.addWidget(self.cesim_btn)
         tools.addSpacing(12)
         tools.addWidget(QLabel("Legend"))
         self.legend_combo = QComboBox()
@@ -417,6 +424,11 @@ class MainWindow(QMainWindow):
                          "accession, e.g. NC_012920) with overlapping "
                          "120-200 bp fragments under a melt-temp cap; "
                          "circular DNA tiles the origin too")
+
+        self._add_action(m_des, "Simulated CE of the selected pair…",
+                         self._open_simulated_ce, "Ctrl+E",
+                         "The expected CTCE electropherogram of the selected "
+                         "wt/mut pair, with a mutant-fraction slider")
 
         m_exp = self.menuBar().addMenu("&Examples")
         self._add_action(m_exp, "BRAF 127 bp flat vs sloped",
@@ -950,6 +962,26 @@ class MainWindow(QMainWindow):
                   "plotted wt/mut pair (dotted / dash-dot, in the pair's "
                   "colour) and their predicted CTCE peak order.  Available "
                   "with one or two plotted pairs.")
+
+    def _open_simulated_ce(self):
+        """Design > Simulated CE / the Simulated CE… button: the expected
+        electropherogram of the selected wt/mut SNV pair
+        (:mod:`varmelt.gui.cesim_dialog`)."""
+        it = self._current_item()
+        pred = it.predicted_peaks(self.project.na) if it is not None else None
+        if not pred or not pred.get("pattern_empirical"):
+            QMessageBox.information(
+                self, "Simulated CE",
+                "Select a computed wildtype/mutant pair with a single-base "
+                "change in the list.\n\nSingle sequences and MAMA items have "
+                "no heteroduplexes, and indels or tandem changes have no "
+                "heteroduplex model.")
+            return
+        from .cesim_dialog import SimulatedCEDialog
+        dlg = SimulatedCEDialog(pred, it.name, self)
+        dlg.show()
+        self._cesim_dialogs = [d for d in getattr(self, "_cesim_dialogs", [])
+                               if d.isVisible()] + [dlg]
 
     def _het_pairs(self, shown):
         """Plotted items that can get heteroduplex curves: wt/mut pairs that

@@ -279,6 +279,68 @@ wt + mutant mix) gives in CTCE, in predicted elution order.
     tooltip says why) and the curves disappear; the tick is kept, so they
     come back when you untick pairs.  Single sequences, MAMA items and
     indels get no heteroduplex curves.</li>
+<li><b>Simulated CE</b> &mdash; select a wt/mut pair with a single-base
+    change and press <b>Simulated CE&hellip;</b> (beside Heteroduplexes; also
+    Design &rarr; Simulated CE of the selected pair&hellip;, Ctrl+E) to see the
+    electropherogram the assay should give, before primers are ordered.
+    <ul>
+    <li><b>What is predicted:</b> which four peaks there are and their order
+        (from melting, as above), and how much of each there is.  The amounts
+        are mass action for random re-annealing of the strands after the last
+        PCR denaturation: a mutant strand finds a mutant partner with
+        probability <i>f</i> (the mutant fraction), so the mutant homoduplex
+        is <i>f</i>&sup2;, the wildtype homoduplex (1&minus;<i>f</i>)&sup2; and
+        each heteroduplex <i>f</i>(1&minus;<i>f</i>).  A rare allele is forced
+        into heteroduplexes: at 5&nbsp;% mutant its homoduplex is only
+        0.25&nbsp;%, each heteroduplex 4.75&nbsp;%, so a low-level mutant shows
+        in its heteroduplexes.</li>
+    <li><b>Scale:</b> fixed, the four peaks always add up to 40: a 50/50
+        sample has four peaks of 10, a 95/5 sample 36.1 / 0.1 / 1.9 / 1.9.
+        The scale does not follow the tallest peak, so moving the fraction
+        shows the major peak shrink as the others grow.  Peaks have the CE
+        shape: a sharp front (the sample stacks at injection) and a tail
+        behind.</li>
+    <li><b>Spacing</b> (box beside the slider):
+        <i>Run model (BRAF 2005 calibration)</i>, the default, gives elution
+        times in minutes.  Each duplex is slowed by the share of its melting
+        domain that is open at the run temperature, from its Tm at the
+        variant base relative to the wild type.  The model was fitted on a
+        real CTCE run, BRAF exon 15 with the 3&prime; clamp (Hinselwood,
+        Abrahamsen &amp; Ekstr&oslash;m, <i>Electrophoresis</i> 2005, Fig. 3):
+        wild type 32.2&nbsp;min, D594G mutant homoduplex 31.8, its
+        heteroduplexes 35.0 and 35.5, V600E mutant homoduplex 32.4; it gives
+        them back within 0.05&nbsp;min.  It shows what real runs show: the two
+        homoduplexes close together, in line with their Tm difference (the
+        paper's Fig. 2B: linear, R&sup2; = 0.96), and the heteroduplexes
+        minutes later.  The slider is then the <b>Run temperature</b> against
+        the calibrated run: colder, less melts and every duplex runs
+        together; hotter, more melts, the heteroduplexes catch up and they
+        merge again.  It is one fragment's run, so other fragments and run
+        conditions shift the times; heteroduplexes of A&harr;T SNPs (no
+        A&middot;A / T&middot;T mismatch data) come out at one time and too
+        late (V600E: model 36.4&nbsp;min, observed 34.0 and 34.4).
+        <i>From melting (linear in &Delta;Tm)</i> places each peak in
+        proportion to its drop in Tm from the first peak, and <i>Typical
+        observed layout</i> draws the median spacing of published fragments
+        (0 / 0.27 / 0.82 / 1); both are relative elution, and the slider is
+        then the <b>Separation</b> (0&nbsp;% = one peak).</li>
+    <li><b>Mutant fraction</b> slider (0&ndash;100&nbsp;%, starts at
+        50&nbsp;%; the buttons jump to 50, 25, 10, 5 and 1&nbsp;%).</li>
+    <li><b>Separation</b> slider: 100&nbsp;% = the typical spacing inside the
+        temperature window; towards 0&nbsp;% every duplex runs as one peak,
+        as when the run is too cold or too hot.</li>
+    <li><b>Detection limit</b> (1&nbsp;% by default): peaks with a smaller
+        share are marked &ldquo;below limit&rdquo;; the dashed line is the
+        height of a homoduplex at the limit, and <b>Noise</b> is scaled so it
+        stands three noise spreads high.  <b>Height zoom</b> magnifies small
+        heteroduplexes beside a large wildtype peak.  <b>Taq stutter / +A</b>
+        adds a shoulder behind every peak, <b>Single-strand peak</b> a small
+        peak that does not move with temperature.</li>
+    <li>The table lists each peak with its Tm at the variant base and its
+        share; <b>Save image&hellip;</b>, <b>Save trace CSV&hellip;</b> and
+        <b>Copy table</b> keep the result.  Indels and tandem changes have no
+        heteroduplex model and are refused.</li>
+    </ul></li>
 <li><b>Published mismatch parameters</b> &mdash; the command line can use
     the SantaLucia-lab nearest-neighbour mismatch stacks instead of the KRAS
     fit (<code>--mismatch-params santalucia-nn</code>): context-dependent and
