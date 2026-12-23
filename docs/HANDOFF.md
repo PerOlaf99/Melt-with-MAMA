@@ -65,6 +65,44 @@ Tests: 191 pass
   Project file on the home PC: `~/rs1695_GSTP1_CTCE.json` (MeltScope's
   default clamp; OY's clamp sequence not known).
 
+- **Three-allele simulated CE** (later on 12-23): `hetmelt.predict_three`
+  (wild type + two single-base variants, at two bases or the same base;
+  nine species; mut×mut heteroduplexes carry both mismatches via
+  `_het_profile_multi`; each species placed by its largest Tm change from
+  the wild type over the variant bases, `dtm` / `site`; neighbouring bases
+  refused; co-migration < 0.1 °C and different-domain warnings).
+  `cesim.simulate(..., fractions=(wt, m1, m2))`, mass action f_i·f_j, nine
+  peaks add up to 40; typical layout not offered. Window: "3 alleles…"
+  button / Design ▸ Simulated CE of three alleles… (Ctrl+Shift+E), second
+  variant from another pair with the same wild type or typed ("48 C"); a
+  slider per variant, wild type the rest; presets ⅓ each … 98/1/1; table
+  with Alleles (top / bottom) and Site. Tests `tests/test_cesim3.py`.
+- **Simulated CE takes the pair drawn in the chart**, not just the
+  highlighted row (Per hit this: D594G drawn, V600E highlighted, window
+  showed V600E). One pair drawn → that; several → highlighted if drawn,
+  else asks; none → highlighted. Header names the variant (base, change).
+- **Single-strand peak** now a broader symmetric Gaussian (sigma 5 scans,
+  chosen, not measured; no Taq satellites): ssDNA is not shaped by
+  melting/re-annealing; its arrival spreads evenly (Per).
+- **Injection and primer peak** (Per, from the BRAF paper): Injection
+  Normal (10 kV 15 s) / Double (30 s) = ×2 signal on the same noise;
+  default detection limit now 0.3 % (paper LODs 0.31 / 0.26 / 0.1 %;
+  V600R hets at 0.24 % only with double injection); note below 0.1 % allele
+  share (Taq errors, sampling). Primer peak: free 6-FAM clamp oligo, fixed
+  time per run (0.80 × T0, CHOSEN: the paper gives no time; T9 traces
+  aligned on Homo1, raw scan or the standard show no consistent early
+  peak — maybe the primer was used up; then free FAM or a labelled
+  primer-dimer may show instead), Gaussian sigma 2 scans, height 20. KRAS
+  (two primers: labelled 60-mer with clamp + 20-mer reverse) has a
+  different labelled primer. Check against a real run with primer left in.
+- **Open: BRAF V600E heteroduplexes (A·A / T·T) merge** in the simulation:
+  kras-fit has no A·A/T·T data, both get placeholder 4.0 → identical
+  curves; the 2005 paper resolves them (E 34.0 / F 34.4 min, which is which
+  not stated). santalucia-nn for A·A/T·T would give 35.85 / 35.94 (0.09
+  apart); fitting them on E/F needs 1.38 / 1.62 kcal/mol, far below all
+  measured values (2.61–4.68), likely absorbing model error (V600E is
+  outside the lowest domain). Waiting for Per's decision.
+
 ### Known limits / next
 - Calibrated on one fragment's run: other fragments / conditions shift the
   times; trust the pattern (homos together, hets minutes later).
@@ -80,6 +118,52 @@ Tests: 191 pass
   `cesim.RUNS` holds both with their calibration times. Minutes axis now
   follows the peaks; run temperature ±12 °C (with W 1.57 a warmer run first
   spreads, merges only at ~+12). Next: a third fragment with known times.
+- **Refitted with a temperature series** (later on 12-23, Per's question
+  whether the slider is guessing): Ekstrøm, Bjørheim & Thilly 2007 (BMC
+  Genet 8:54, PDF `~/Nedlastinger/1471-2156-8-54.pdf`) Fig. 3B: BRCA1 #1
+  rs799923 T>C, 17 mean temps 41.5–57.5 °C (cycles ±1.5), seconds from
+  peak 1 to 2/3/4 READ OFF THE FIGURE (±5 s), in `cesim.BRCA1_SERIES`.
+  Fig. 3A is the 48.5 °C run (text; its gaps 78/210/276 s match 3B — the
+  caption's "47–59 °C" is wrong). Joint fit, BRCA1 up to 51.5 °C, cycling
+  averaged: R 0.251, W 1.47 (was 0.263 / 1.57: the series confirms the
+  shape); BRAF T0 31.645 s −3.707; T9 T0 21.917 s −2.912 (rms 0.12, worst
+  0.17); BRCA1 T0 24.809, wt site Tm 49.775 on the programmed scale (paper:
+  70.7 − 21 = 49.7 in urea), rms 23 s. New preset `run_brca1` (48.5 °C,
+  amp 1.5). Misfits kept as notes: homoduplex gap 116 s vs 85 measured,
+  4−1 255 vs 285 (dTm ratio from hetmelt, not the T response); above
+  s = +2.7 (52.5 °C) the measured gaps plateau at ~1/3 of max, the model
+  closes them — `cesim.run_beyond_data` adds a note in the window. Tried a
+  free-dTm fit: −1.0 / −2.5 / −3.5 (vs −1.5 / −3.2 / −3.6) gives rms 14 s,
+  not adopted. The paper has 26 more fragments, but only at one
+  temperature each (Figs 5–6).
+- **27 fragments, Fig. 4 and the theory paper** (12-24). Figs 4–6 marker
+  positions taken from the PDF's vector drawing (pdftocairo -svg; page 7
+  0 min at x 187.01, 85.68 pt/min; page 8 182.10, 90.02 pt/min; Fig. 4
+  y 0 at 231.66, 1.1512 pt/s). MeltScope predictions for 24 fragments
+  (Table 1 primers, 5' clamp; #4 has no rs, #15/#24 failed). Findings:
+  (1) Wide-sweep absolute gaps are even across fragments (4-1 1.5–3.2 min)
+  but the model's vary 0.15–5.3: per-fragment Tm placement in the sweep is
+  not predictable (low-Tm #12/#25/#27 separate well in reality); a global
+  refit with a broad tail component did not help (rms ~1 min), not
+  adopted. (2) Gap ratios: no general bias in the computed dTm — het gap
+  0.82–2.0× computed (IQR, median 1.12; single-domain 0.86), so no
+  correction; the window states the spread (`cesim.HET_GAP_SPREAD`). An
+  earlier homoduplex ×0.70 / het ×0.86 fit was an artefact of the model
+  saturating at the sweep edges (theory: a sweep covering all Tm gives
+  gaps linear in dTm). (3) Cycling: theory paper (Ekstrøm, Warren &
+  Thilly, Electrophoresis 2012, 33:1162; `~/Nedlastinger/Theory_CTCE.pdf`):
+  two-state, fast kinetics, gap = Δv × time between the Tm values ×
+  cycles; vm/va 0.65–0.69 (R 0.31–0.35); ramps 0.14 up / 0.061 down °C/s;
+  cycles take 23.5 min for 20 programmed; chamber doesn't reach the low
+  set point; no band broadening. New `cycle_amp` (run_time amp, dialog
+  "Cycling ±", 0–6 °C, defaults to the preset's). Check without refitting:
+  BRCA1 wide (47–59) vs focused (47–50) gaps 0.46–0.55 model vs 0.50–0.56
+  measured (test). Fig. 4 (homo gap vs 7/12/17/20 cycles, #2/9/10/12)
+  grows faster than linearly — not modelled (no cycles control yet).
+  (4) Primer: 2012 Fig. 2, primer ~17 min vs annealed fragments ~21 min →
+  `PRIMER_POS` 0.81 × T0 (was 0.80 chosen). Open: BRCA1's own hets are
+  further apart than computed (onset 4-1 before 3-1 at 43.5 °C), BRAF V600E
+  A·A/T·T still placeholder.
 - KRAS 2003 (Bjørheim et al., Electrophoresis 24:63) was read but not used
   for fitting: its Fig. 1 relative stabilities and peak order agree, but no
   reliable peak times can be read. More fragments (exported traces or peak

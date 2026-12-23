@@ -128,6 +128,14 @@ def test_stutter_and_front(pred):
     pos = cesim.SS_POS["min"]
     assert fr["front"] == {"pos": pos, "height": cesim.SS_HEIGHT}
     assert _apex_near(fr, pos, 0.02) >= cesim.SS_HEIGHT * 0.99
+    # symmetric (Gaussian, no tail): equal height the same distance either
+    # side, and broader than a duplex peak
+    d = 4 * cesim.SCAN_MIN
+    plain = cesim.simulate(pred, 0.3, front=True, stutter=False)
+    left = _apex_near(plain, pos - d, 0.0015)
+    right = _apex_near(plain, pos + d, 0.0015)
+    assert abs(left - right) < 0.03 * cesim.SS_HEIGHT
+    assert left > 0.6 * cesim.SS_HEIGHT
 
 
 def test_separation_zero_is_one_peak(pred):
@@ -182,10 +190,12 @@ def test_window_from_main_window(monkeypatch):
                          clamp="5'"))
     for it in win.project.items:
         it.compute(win.project.na)
+    win.project.items[1].plot = False        # no pair drawn
     win._refresh_list()
     win.list.setCurrentRow(0)
     win._open_simulated_ce()
     assert told and not getattr(win, "_cesim_dialogs", [])
+    win.project.items[1].plot = True
     win.list.setCurrentRow(1)
     win._open_simulated_ce()
     dlg = win._cesim_dialogs[-1]
@@ -211,7 +221,8 @@ def test_run_model_reproduces_both_runs():
     BRAF exon 15 (Hinselwood et al. 2005, Fig. 3) and GSTP1 rs1695 (OY
     plate T9), within 0.2 min, rms about 0.12."""
     errs = []
-    for run, r in cesim.RUNS.items():
+    for run in ("run", "run_t9"):
+        r = cesim.RUNS[run]
         for dtm, minutes, what in r["calibration"]:
             e = cesim.run_time(dtm, run=run) - minutes
             assert abs(e) < 0.2, what
@@ -257,3 +268,81 @@ def test_t9_preset_and_rs1695_homoduplex_gap():
     assert 0.5 < gap < 1.0
     assert cesim.run_time(0.0, run="run_t9") < cesim.run_time(0.0)
     assert "run_t9" in cesim.SPACINGS and rs[1][1] == 22.78
+
+
+def test_injection_primer_and_practical_limit(pred):
+    """Double injection: twice the signal on the same noise, so half the
+    share is seen (BRAF 2005: V600R hets at 0.24 % only with double
+    injection).  The labelled-primer peak sits at a fixed time of the run,
+    whatever the fragment.  Below 0.1 % the practical limit is flagged."""
+    normal = cesim.simulate(pred, 0.002, detection=0.003)
+    double = cesim.simulate(pred, 0.002, detection=0.003, injection=2.0)
+    het_n = [p for p in normal["peaks"] if p["kind"] == "heteroduplex"]
+    het_d = [p for p in double["peaks"] if p["kind"] == "heteroduplex"]
+    assert not any(p["detected"] for p in het_n)
+    assert all(p["detected"] for p in het_d)
+    assert math.isclose(het_d[0]["height"], 2 * het_n[0]["height"])
+    assert double["scale"] == 2 * normal["scale"]
+    assert double["detection_height"] == normal["detection_height"]
+    # primer: same time for another fragment in the same run preset
+    p1 = cesim.simulate(pred, primer=True)["primer"]
+    other = hetmelt.predict_pair(AMP, AMP[:20] + "C" + AMP[21:])
+    p2 = cesim.simulate(other, primer=True)["primer"]
+    assert p1 == p2
+    assert p1["pos"] < min(p["pos"] for p in
+                           cesim.simulate(pred)["peaks"])
+    assert _apex_near(cesim.simulate(pred, primer=True, stutter=False),
+                      p1["pos"], 0.002) > 0.98 * cesim.PRIMER_HEIGHT
+    # practical limit on the allele share, not on each duplex
+    assert cesim.simulate(pred, 0.02)["below_practical"] == []
+    assert cesim.simulate(pred, 0.0005)["below_practical"] == ["mutant"]
+
+
+def test_brca1_temperature_series():
+    """The run model against measured data at 17 temperatures (Ekstrøm,
+    Bjørheim & Thilly 2007, Fig. 3B): separations open and close where
+    measured, with the largest at 47.5-49.5 deg C; above 52.5 the measured
+    gaps level off and the model is flagged as not backed there."""
+    B = cesim.BRCA1_SERIES
+    res, best = [], {}
+    for i, T in enumerate(B["temps"]):
+        rt = T - 48.5
+        t1 = cesim.run_time(0.0, rt, "run_brca1")
+        fit = [(cesim.run_time(d, rt, "run_brca1") - t1) * 60
+               for d in B["dtm"]]
+        obs = (B["d21"][i], B["d31"][i], B["d41"][i])
+        if T <= B["fitted_to"]:
+            res += [f - o for f, o in zip(fit, obs)]
+        best[T] = fit[2]
+    rms = math.sqrt(sum(r * r for r in res) / len(res))
+    assert rms < 30.0                                      # seconds
+    assert 47.0 <= max(best, key=best.get) <= 50.0         # measured 47.5
+    assert best[41.5] < 0.1 * max(best.values())           # too cold
+    assert not cesim.run_beyond_data("run_brca1", 51.5 - 48.5)
+    assert cesim.run_beyond_data("run_brca1", 53.5 - 48.5)
+    # the preset's own times (Fig. 3A, 48.5 deg C) within half a minute
+    for d, t, _ in cesim.RUNS["run_brca1"]["calibration"]:
+        assert abs(cesim.run_time(d, 0.0, "run_brca1") - t) < 0.5
+
+
+def test_cycling_range_wide_vs_focused():
+    """BRCA1 #1 was run both ways with 20 min of cycling: 47-50 deg C
+    (Ekstrøm et al. 2007 Fig. 3) and 47-59 deg C (Fig. 5).  The wide sweep
+    kept 0.50-0.56 of the focused gaps; the model, with nothing refitted,
+    0.46-0.55.  A wider sweep also flattens the temperature response."""
+    def gap(rt, amp, d):
+        return (cesim.run_time(d, rt, "run_brca1", amp)
+                - cesim.run_time(0.0, rt, "run_brca1", amp)) * 60
+    for d, obs in ((-1.508, 0.56), (-3.210, 0.51), (-3.579, 0.50)):
+        ratio = gap(53 - 48.5, 6.0, d) / gap(0.0, 1.5, d)
+        assert abs(ratio - obs) < 0.1
+    # the preset's own cycling is the default; amp 0 is a constant run
+    assert cesim.run_time(-3.579, 0.0, "run_brca1") == \
+        cesim.run_time(-3.579, 0.0, "run_brca1", 1.5)
+    narrow = [gap(rt, 1.5, -3.579) for rt in (-4, -2, 0, 2, 4)]
+    wide = [gap(rt, 6.0, -3.579) for rt in (-4, -2, 0, 2, 4)]
+    assert max(wide) / min(wide) < max(narrow) / min(narrow)
+    sim = cesim.simulate(hetmelt.predict_pair(AMP, MUT), spacing="run_brca1",
+                         cycle_amp=6.0)
+    assert sim["cycle_amp"] == 6.0
+    assert cesim.PRIMER_POS["min"] == 0.81      # measured, 2012 Fig. 2

@@ -296,6 +296,14 @@ class MainWindow(QMainWindow):
             "for the mutant fraction (mass action).")
         self.cesim_btn.clicked.connect(self._open_simulated_ce)
         tools.addWidget(self.cesim_btn)
+        self.cesim3_btn = QPushButton("3 alleles…")
+        self.cesim3_btn.setToolTip(
+            "Simulated CE of three alleles: the selected pair's wild type "
+            "and mutant plus a second variant (another pair with the same "
+            "wild type, or one you type): nine duplex peaks, with a slider "
+            "for each variant.")
+        self.cesim3_btn.clicked.connect(self._open_simulated_ce3)
+        tools.addWidget(self.cesim3_btn)
         tools.addSpacing(12)
         tools.addWidget(QLabel("Legend"))
         self.legend_combo = QComboBox()
@@ -429,6 +437,11 @@ class MainWindow(QMainWindow):
                          self._open_simulated_ce, "Ctrl+E",
                          "The expected CTCE electropherogram of the selected "
                          "wt/mut pair, with a mutant-fraction slider")
+        self._add_action(m_des, "Simulated CE of three alleles…",
+                         self._open_simulated_ce3, "Ctrl+Shift+E",
+                         "The selected pair plus a second variant of the "
+                         "same wild type: nine duplex peaks, two fraction "
+                         "sliders")
 
         m_exp = self.menuBar().addMenu("&Examples")
         self._add_action(m_exp, "BRAF 127 bp flat vs sloped",
@@ -963,11 +976,35 @@ class MainWindow(QMainWindow):
                   "colour) and their predicted CTCE peak order.  Available "
                   "with one or two plotted pairs.")
 
+    def _cesim_item(self, title):
+        """The wt/mut pair a Simulated CE window is for: the one drawn in
+        the melt chart.  One pair drawn: that one.  Several: the highlighted
+        list item if it is one of them, else the user picks.  None drawn:
+        the highlighted item.  Returns the item, or None if the choice was
+        cancelled."""
+        drawn = [it for it in self.project.items
+                 if it.plot and it.kind == "pair"
+                 and (it.result or {}).get("paired")
+                 and not (it.result or {}).get("mama") and not it.error]
+        cur = self._current_item()
+        if not drawn:
+            return cur
+        if len(drawn) == 1:
+            return drawn[0]
+        if cur in drawn:
+            return cur
+        name, ok = QInputDialog.getItem(
+            self, title, "Several pairs are drawn; simulate which?",
+            [it.name for it in drawn], 0, False)
+        if not ok:
+            return None
+        return drawn[[it.name for it in drawn].index(name)]
+
     def _open_simulated_ce(self):
         """Design > Simulated CE / the Simulated CE… button: the expected
-        electropherogram of the selected wt/mut SNV pair
-        (:mod:`varmelt.gui.cesim_dialog`)."""
-        it = self._current_item()
+        electropherogram of the wt/mut SNV pair drawn in the melt chart
+        (:meth:`_cesim_item`; :mod:`varmelt.gui.cesim_dialog`)."""
+        it = self._cesim_item("Simulated CE")
         pred = it.predicted_peaks(self.project.na) if it is not None else None
         if not pred or not pred.get("pattern_empirical"):
             QMessageBox.information(
@@ -979,6 +1016,96 @@ class MainWindow(QMainWindow):
             return
         from .cesim_dialog import SimulatedCEDialog
         dlg = SimulatedCEDialog(pred, it.name, self)
+        dlg.show()
+        self._cesim_dialogs = [d for d in getattr(self, "_cesim_dialogs", [])
+                               if d.isVisible()] + [dlg]
+
+    @staticmethod
+    def _variant_name(item, ref, pos, alt):
+        """A short allele name: a protein change in the item's name (V600E)
+        if there is one, else base position and change (81T>A)."""
+        import re
+        m = re.search(r"\b([A-Z]\d{1,5}[A-Z*])\b", item.name or "") \
+            if item is not None else None
+        return m.group(1) if m else f"{pos}{ref}>{alt}"
+
+    def _open_simulated_ce3(self):
+        """Design > Simulated CE of three alleles / the 3 alleles… button:
+        the selected wt/mut SNV pair plus a second variant of the same
+        wild type, from another pair in the project or typed."""
+        from .. import hetmelt
+        from .. import primers as pr
+        it = self._cesim_item("Simulated CE, three alleles")
+        pred = it.predicted_peaks(self.project.na) if it is not None else None
+        if not pred or not pred.get("pattern_empirical"):
+            QMessageBox.information(
+                self, "Simulated CE, three alleles",
+                "Select a computed wildtype/mutant pair with a single-base "
+                "change in the list; the second variant is chosen next.")
+            return
+        wt, mut1 = it.result["refseq"], it.result["altseq"]
+        others = []
+        for o in self.project.items:
+            r = o.result or {}
+            if (o is it or o.kind != "pair" or not r.get("paired")
+                    or r.get("mama") or o.error):
+                continue
+            if (r.get("refseq") == wt and r.get("altseq") not in (wt, mut1)
+                    and len(r.get("altseq") or "") == len(wt)
+                    and o.clamp_side() == it.clamp_side()):
+                others.append(o)
+        typed = "Type a variant (base position and new base)…"
+        choice = typed
+        if others:
+            choice, ok = QInputDialog.getItem(
+                self, "Second variant",
+                "Second variant of the same wild type:",
+                [o.name for o in others] + [typed], 0, False)
+            if not ok:
+                return
+        if choice == typed:
+            text, ok = QInputDialog.getText(
+                self, "Second variant",
+                f"Base position in the {len(wt)}-bp amplicon (without clamp) "
+                "and the new base, e.g. \"48 C\":")
+            if not ok or not text.strip():
+                return
+            try:
+                pos_s, base = text.replace(",", " ").split()
+                pos, base = int(pos_s), base.strip().upper()
+                if not (1 <= pos <= len(wt)) or base not in "ACGT" \
+                        or len(base) != 1 or base == wt[pos - 1]:
+                    raise ValueError
+            except ValueError:
+                QMessageBox.warning(
+                    self, "Second variant",
+                    f"Give a position 1-{len(wt)} and a base A, C, G or T "
+                    "different from the wild type's there.")
+                return
+            mut2 = wt[:pos - 1] + base + wt[pos:]
+            other = None
+        else:
+            other = others[[o.name for o in others].index(choice)]
+            mut2 = other.result["altseq"]
+        v1, v2 = pred["variant"], None
+        k2 = next(k for k in range(len(wt)) if mut2[k] != wt[k])
+        v2 = {"pos": k2 + 1, "ref": wt[k2], "alt": mut2[k2]}
+        names = ("wt",
+                 self._variant_name(it, v1["ref"], v1["pos"], v1["alt"]),
+                 self._variant_name(other, v2["ref"], v2["pos"], v2["alt"]))
+        if names[1] == names[2]:
+            names = ("wt", f"{v1['pos']}{v1['ref']}>{v1['alt']}",
+                     f"{v2['pos']}{v2['ref']}>{v2['alt']}")
+        try:
+            pred3 = hetmelt.predict_three(
+                wt, mut1, mut2, clamp_seq=pr.GC_CLAMP,
+                clamp_side=it.clamp_side(), na=self.project.na, names=names)
+        except ValueError as e:
+            QMessageBox.warning(self, "Simulated CE, three alleles", str(e))
+            return
+        from .cesim_dialog import SimulatedCEDialog
+        title = f"{it.name} + {names[2]}"
+        dlg = SimulatedCEDialog(pred3, title, self)
         dlg.show()
         self._cesim_dialogs = [d for d in getattr(self, "_cesim_dialogs", [])
                                if d.isVisible()] + [dlg]

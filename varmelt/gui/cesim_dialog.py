@@ -1,5 +1,7 @@
 """Simulated CE window: the expected CTCE electropherogram of one wt/mut SNV
-pair, with a mutant-fraction slider (mass action) and a separation slider.
+pair, with a mutant-fraction slider (mass action) and a separation slider,
+or of three alleles (wild type and two variants, nine duplexes) with two
+fraction sliders.
 
 Opened from the main window's **Simulated CE…** button.  Modal-less, one
 window per pair; the model is :mod:`varmelt.cesim`.
@@ -16,8 +18,10 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog,
 from .. import cesim
 
 #: species colours: homoduplexes blue / orange, heteroduplexes green / teal
-COLOURS = {"Homo1": "#2f6fb3", "Homo2": "#d9822b",
-           "Hetero1": "#2e9e4a", "Hetero2": "#16877f"}
+COLOURS = {"Homo1": "#2f6fb3", "Homo2": "#d9822b", "Homo3": "#8a4fbf",
+           "Hetero1": "#2e9e4a", "Hetero2": "#16877f",
+           "Hetero3": "#7a8f1c", "Hetero4": "#b0527a",
+           "Hetero5": "#5b6fa8", "Hetero6": "#a0672a"}
 TRACE = "#1c3810"
 BELOW = "#9a9a9a"
 
@@ -57,7 +61,8 @@ class CEChart(QWidget):
         # a fixed scale: the four duplexes add up to 40 (10 each at 50/50),
         # so the major peak shrinks as the fraction moves; zoom divides it
         zoom = max(1.0, self.zoom)
-        ymax = sim["scale"] * 1.08 / zoom
+        base = sim["scale"] / (sim.get("injection") or 1.0)
+        ymax = base * 1.08 / zoom   # fixed: more injection = taller
         ymin = -0.04 * ymax
 
         def px(x):
@@ -70,8 +75,8 @@ class CEChart(QWidget):
         p.setPen(QPen(QColor("#9ad066"), 1))
         p.drawRect(plot)
         p.setPen(QColor("#333333"))
-        for v in (0, 10, 20, 30, 40):
-            v = v / zoom
+        for v in (0, 0.25, 0.5, 0.75, 1.0):
+            v = v * base / zoom
             Y = py(v)
             p.drawLine(QPointF(plot.left() - 4, Y), QPointF(plot.left(), Y))
             s = f"{v:.3g}"
@@ -99,7 +104,10 @@ class CEChart(QWidget):
         p.save()
         p.translate(14, plot.center().y())
         p.rotate(-90)
-        s = "Signal (the four peaks add up to 40)"
+        n = len(sim["peaks"])
+        s = f"Signal (the {'four' if n == 4 else n} peaks add up to 40"
+        inj = sim.get("injection") or 1.0
+        s += ")" if inj == 1.0 else f" at normal injection; now ×{inj:g})"
         p.drawText(QPointF(-fm.horizontalAdvance(s) / 2, 0), s)
         p.restore()
 
@@ -146,10 +154,16 @@ class CEChart(QWidget):
             p.setFont(self.font())
 
         top_line = plot.top() + bfm.height() + 2   # labels of cut-off peaks
+        fixed_line = top_line + bfm.height() + 2   # primer / single strand
         if sim.get("front"):
             X = px(sim["front"]["pos"])
             Y = py(sim["front"]["height"])
-            label("single strand", X, max(top_line, Y - 6), "#555555",
+            label("single strand", X, max(fixed_line, Y - 6), "#555555",
+                  self.font())
+        if sim.get("primer"):
+            X = px(sim["primer"]["pos"])
+            Y = py(sim["primer"]["height"])
+            label("labelled primer", X, max(fixed_line, Y - 6), "#555555",
                   self.font())
 
         # labels over the peaks (stacked when peaks are close); a peak under
@@ -186,13 +200,22 @@ class SimulatedCEDialog(QDialog):
         super().__init__(parent)
         self.pred = pred
         self.sim = None
+        self.three = pred.get("n_alleles") == 3
+        self.names = pred.get("alleles") or ["wt", "mut"]
         self.setWindowTitle(f"Simulated CE — {name}")
         self.setAttribute(Qt.WA_DeleteOnClose)
-        self.resize(920, 800)
+        self.resize(960, 1000 if pred.get("n_alleles") == 3 else 800)
         lay = QVBoxLayout(self)
 
+        vs = pred.get("variants") or [pred.get("variant") or {}]
+        vtxt = ", ".join(
+            (f"{v['name']}: " if v.get("name") else "")
+            + f"base {v.get('pos')} {v.get('ref')}&gt;{v.get('alt')}"
+            for v in vs if v.get("pos"))
         head = QLabel(
-            f"<b>{name}</b> &nbsp; predicted order: <b>{pred['order']}</b>")
+            f"<b>{name}</b> &nbsp; ({vtxt}) &nbsp; predicted order: "
+            f"<b>{pred['order']}</b>")
+        head.setWordWrap(True)
         lay.addWidget(head)
         self.basis = QLabel()
         self.basis.setWordWrap(True)
@@ -208,6 +231,76 @@ class SimulatedCEDialog(QDialog):
         lay.addWidget(self.chart, stretch=1)
 
         grid = QGridLayout()
+        if self.three:
+            self._build_three_fractions(grid)
+            row = 2
+        else:
+            self._build_fraction(grid)
+            row = 1
+        self._build_rest(grid, row, lay)
+
+    def _build_three_fractions(self, grid):
+        """Two fraction rows (the two variants); the wild type is the rest."""
+        self.frac3 = []
+        for r, name in enumerate(self.names[1:]):
+            grid.addWidget(QLabel(f"<b>{name}</b>"), r, 0)
+            sl = QSlider(Qt.Horizontal)
+            sl.setRange(0, 1000)
+            sl.setValue(333)
+            sl.setToolTip(
+                f"Share of the {name} allele (0-100 %).  Mass action over "
+                "three alleles: a duplex of allele i on allele j has share "
+                "f_i \u00b7 f_j, so a rare allele shows mostly in "
+                "heteroduplexes with the common one.")
+            sp = QDoubleSpinBox()
+            sp.setRange(0.0, 100.0)
+            sp.setDecimals(1)
+            sp.setSingleStep(0.5)
+            sp.setSuffix(" %")
+            sp.setValue(33.3)
+            grid.addWidget(sl, r, 1)
+            grid.addWidget(sp, r, 2)
+            self.frac3.append((sl, sp))
+        self.wt_label = QLabel()
+        grid.addWidget(self.wt_label, 0, 3)
+        presets = QHBoxLayout()
+        for txt, a, b in (("\u2153 each", 33.3, 33.3),
+                          ("50/25/25", 25, 25), ("80/10/10", 10, 10),
+                          ("90/5/5", 5, 5), ("98/1/1", 1, 1)):
+            btn = QPushButton(txt)
+            btn.clicked.connect(lambda _=False, a=a, b=b:
+                                self._set_three(a, b))
+            presets.addWidget(btn)
+        grid.addLayout(presets, 1, 3)
+        for k, (sl, sp) in enumerate(self.frac3):
+            sl.valueChanged.connect(
+                lambda v, k=k: self._set_frac3(k, v / 10.0, True))
+            sp.valueChanged.connect(
+                lambda v, k=k: self._set_frac3(k, v, False))
+
+    def _set_three(self, a, b):
+        for (sl, sp), v in zip(self.frac3, (a, b)):
+            for w, val in ((sl, int(round(v * 10))), (sp, v)):
+                w.blockSignals(True)
+                w.setValue(val)
+                w.blockSignals(False)
+        self._refresh()
+
+    def _set_frac3(self, k, pct, from_slider):
+        """Set variant *k*'s share; the other variant gives way so the two
+        stay within 100 %."""
+        other = self.frac3[1 - k][1].value()
+        vals = [0.0, 0.0]
+        vals[k] = pct
+        vals[1 - k] = min(other, 100.0 - pct)
+        self._set_three(*vals)
+
+    def fractions(self):
+        """(wt, variant 1, variant 2) shares 0..1 of a three-allele window."""
+        a, b = (sp.value() / 100.0 for _, sp in self.frac3)
+        return (max(0.0, 1.0 - a - b), a, b)
+
+    def _build_fraction(self, grid):
         # mutant fraction: 0..100 % in 0.1 % steps
         grid.addWidget(QLabel("<b>Mutant fraction</b>"), 0, 0)
         self.frac_slider = QSlider(Qt.Horizontal)
@@ -232,15 +325,19 @@ class SimulatedCEDialog(QDialog):
             b.clicked.connect(lambda _=False, v=v: self.frac_spin.setValue(v))
             presets.addWidget(b)
         grid.addLayout(presets, 0, 3)
+        self.frac_slider.valueChanged.connect(
+            lambda v: self._set_frac(v / 10.0, from_slider=True))
+        self.frac_spin.valueChanged.connect(self._set_frac)
 
+    def _build_rest(self, grid, row, lay):
         # one slider row: the run temperature (run model) or the separation
         # (relative spacings); each keeps its own value
         self.sep_title = QLabel()
-        grid.addWidget(self.sep_title, 1, 0)
+        grid.addWidget(self.sep_title, row, 0)
         self.sep_slider = QSlider(Qt.Horizontal)
-        grid.addWidget(self.sep_slider, 1, 1)
+        grid.addWidget(self.sep_slider, row, 1)
         self.sep_label = QLabel()
-        grid.addWidget(self.sep_label, 1, 2)
+        grid.addWidget(self.sep_label, row, 2)
         self._slider_values = {"run": 0, "rel": 100}
         self._slider_unit = None
         sp = QHBoxLayout()
@@ -248,8 +345,11 @@ class SimulatedCEDialog(QDialog):
         self.spacing_combo = QComboBox()
         self.spacing_combo.addItem("Run model: BRAF 2005 run", "run")
         self.spacing_combo.addItem("Run model: OY rs1695 T9 run", "run_t9")
+        self.spacing_combo.addItem("Run model: BRCA1 2007 run (48.5 °C)",
+                                   "run_brca1")
         self.spacing_combo.addItem("From melting (linear in ΔTm)", "melting")
-        self.spacing_combo.addItem("Typical observed layout", "typical")
+        if not self.three:
+            self.spacing_combo.addItem("Typical observed layout", "typical")
         self.spacing_combo.setToolTip(
             "Run model: a duplex is slowed by the share of its melting "
             "domain that is open at the run temperature; fitted on two real "
@@ -259,7 +359,26 @@ class SimulatedCEDialog(QDialog):
             "variant base.  Typical observed layout: the median spacing of "
             "published fragments (0 / 0.27 / 0.82 / 1).")
         sp.addWidget(self.spacing_combo)
-        grid.addLayout(sp, 1, 3)
+        self.cyc_label = QLabel("Cycling ±")
+        sp.addWidget(self.cyc_label)
+        self.cyc_spin = QDoubleSpinBox()
+        self.cyc_spin.setRange(0.0, cesim.CYCLE_AMP_MAX)
+        self.cyc_spin.setSingleStep(0.5)
+        self.cyc_spin.setDecimals(1)
+        self.cyc_spin.setSuffix(" °C")
+        self.cyc_spin.setToolTip(
+            "How far the temperature cycles either side of the run "
+            "temperature.  Narrow cycles separate strongly near the right "
+            "temperature: the least stable duplex leaves the main peak "
+            "first, then the next.  A wide sweep (the 2007 study used "
+            "47-59 °C) covers every fragment's Tm, so gaps follow ΔTm "
+            "whatever the fragment, but are smaller: with the same 20 min "
+            "of cycling the 47-59 °C sweep gave 33-52 % of the 47-50 °C "
+            "gaps, as this model draws.  Each run preset starts at its "
+            "own (BRCA1 ±1.5; BRAF and T9 fitted as if constant).")
+        sp.addWidget(self.cyc_spin)
+        self._cyc_for = None
+        grid.addLayout(sp, row, 3)
 
         opts = QHBoxLayout()
         opts.addWidget(QLabel("Detection limit"))
@@ -268,12 +387,26 @@ class SimulatedCEDialog(QDialog):
         self.det_spin.setDecimals(1)
         self.det_spin.setSingleStep(0.5)
         self.det_spin.setSuffix(" %")
-        self.det_spin.setValue(1.0)
+        self.det_spin.setValue(0.3)
         self.det_spin.setToolTip(
-            "Smallest duplex share taken as seen; peaks under it are marked "
-            "'below limit'.  The noise is scaled so that a homoduplex at the "
-            "limit stands three noise spreads high.")
+            "Smallest duplex share seen at normal injection; peaks under it "
+            "are marked 'below limit'.  The noise is scaled so that a peak "
+            "at the limit stands three noise spreads high.  Default 0.3 %: "
+            "the BRAF CTCE paper's limits were 0.31 / 0.26 / 0.1 % (V600E / "
+            "V600D / D594G).")
         opts.addWidget(self.det_spin)
+        opts.addSpacing(12)
+        opts.addWidget(QLabel("Injection"))
+        self.inj_combo = QComboBox()
+        self.inj_combo.addItem("Normal (10 kV, 15 s)", 1.0)
+        self.inj_combo.addItem("Double (10 kV, 30 s)", 2.0)
+        self.inj_combo.setToolTip(
+            "Double injection loads twice the sample: every peak twice as "
+            "tall on the same noise, so half the share is seen (BRAF 2005: "
+            "V600R's heteroduplexes clearly seen at 0.24 % only with double "
+            "injection).  Below about 0.1 % Taq errors and sampling set the "
+            "limit however much is loaded.")
+        opts.addWidget(self.inj_combo)
         opts.addSpacing(12)
         opts.addWidget(QLabel("Height zoom"))
         self.zoom_spin = QDoubleSpinBox()
@@ -299,19 +432,38 @@ class SimulatedCEDialog(QDialog):
         self.front_chk = QCheckBox("Single-strand peak")
         self.front_chk.setToolTip(
             "A small single-strand DNA peak (marked X in the BRAF paper's "
-            "Fig. 3): it does not move with temperature, the duplexes do.")
-        for c in (self.noise_chk, self.stutter_chk, self.front_chk):
+            "Fig. 3): it does not move with temperature, the duplexes do.  "
+            "Drawn as a broader, symmetric (normal) peak: single strands "
+            "are not shaped by melting and re-annealing.")
+        self.primer_chk = QCheckBox("Primer peak")
+        self.primer_chk.setToolTip(
+            "Free labelled primer left after PCR: in the three-primer system "
+            "the 42-nt 6-FAM GC-clamp oligo, the same in every assay, so at "
+            "about the same time in every fragment of a run; it does not move "
+            "with temperature.  A two-primer design (e.g. KRAS: a labelled "
+            "60-mer with the clamp and a 20-mer reverse) has another labelled "
+            "primer and another position.  If the PCR used up the primer "
+            "there is no such peak; free FAM or a labelled primer-dimer may "
+            "show instead.  The position, 81 % of the run's unmelted time, is "
+            "from Ekstrøm, Warren & Thilly 2012 (Fig. 2).")
+        for c in (self.noise_chk, self.stutter_chk, self.front_chk,
+                  self.primer_chk):
             opts.addWidget(c)
         opts.addStretch(1)
-        grid.addLayout(opts, 2, 0, 1, 4)
+        grid.addLayout(opts, row + 1, 0, 1, 4)
         grid.setColumnStretch(1, 1)
         lay.addLayout(grid)
 
-        self.table = QTableWidget(0, 8)
-        self.table.setHorizontalHeaderLabels(
-            ["Peak", "Species", "Duplex", "Tm at site (°C)",
-             "ΔTm vs wild type", "Elution", "Height (of 40)", "Share"])
+        heads = ["Peak", "Species", "Duplex", "Tm at site (°C)",
+                 "ΔTm vs wild type", "Elution", "Height (sum 40 × injection)",
+                 "Share"]
+        if self.three:
+            heads[3:3] = ["Alleles (top / bottom)", "Site (base)"]
+        self.table = QTableWidget(0, len(heads))
+        self.table.setHorizontalHeaderLabels(heads)
         self.table.verticalHeader().setVisible(False)
+        self.table.verticalHeader().setDefaultSectionSize(
+            self.fontMetrics().height() + 8)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         self.table.setSizeAdjustPolicy(QTableWidget.AdjustToContents)
         self.table.horizontalHeader().setStretchLastSection(True)
@@ -332,15 +484,15 @@ class SimulatedCEDialog(QDialog):
         btns.addWidget(b_close)
         lay.addLayout(btns)
 
-        self.frac_slider.valueChanged.connect(
-            lambda v: self._set_frac(v / 10.0, from_slider=True))
-        self.frac_spin.valueChanged.connect(self._set_frac)
         self.sep_slider.valueChanged.connect(self._refresh)
         self.spacing_combo.currentIndexChanged.connect(self._refresh)
+        self.cyc_spin.valueChanged.connect(self._refresh)
         self.det_spin.valueChanged.connect(self._refresh)
         self.zoom_spin.valueChanged.connect(self._refresh)
-        for c in (self.noise_chk, self.stutter_chk, self.front_chk):
+        for c in (self.noise_chk, self.stutter_chk, self.front_chk,
+                  self.primer_chk):
             c.toggled.connect(self._refresh)
+        self.inj_combo.currentIndexChanged.connect(self._refresh)
         self._refresh()
 
     # ------------------------------------------------------------------ #
@@ -393,26 +545,54 @@ class SimulatedCEDialog(QDialog):
             self.sep_label.setText(f"{v / 10:+.1f} \u00b0C")
         else:
             self.sep_label.setText(f"{v} %")
+        self.cyc_spin.setEnabled(is_run)
+        self.cyc_label.setEnabled(is_run)
+        if is_run and spacing != self._cyc_for:     # each preset's own
+            self._cyc_for = spacing
+            self.cyc_spin.blockSignals(True)
+            self.cyc_spin.setValue(cesim.RUNS[spacing].get("amp", 0.0))
+            self.cyc_spin.blockSignals(False)
+        fr = self.fractions() if self.three else None
+        if self.three:
+            self.wt_label.setText(f"<b>{self.names[0]}</b> (the rest): "
+                                  f"{fr[0] * 100:.1f} %")
         self.sim = cesim.simulate(
-            self.pred, mut_fraction=self.frac_spin.value() / 100.0,
+            self.pred, fractions=fr,
+            mut_fraction=(0.5 if self.three
+                          else self.frac_spin.value() / 100.0),
             separation=v / 100.0, run_temp=v / 10.0,
             detection=self.det_spin.value() / 100.0,
             noise=self.noise_chk.isChecked(),
             stutter=self.stutter_chk.isChecked(),
             front=self.front_chk.isChecked(),
+            primer=self.primer_chk.isChecked(),
+            injection=self.inj_combo.currentData(),
+            cycle_amp=self.cyc_spin.value() if is_run else None,
             spacing=spacing)
         span = self.sim.get("span_tm")
         span_txt = f" (span {span:.2f} °C)" if span else ""
         if self.sim["spacing"] in cesim.RUNS:
             self.basis.setText(
                 "Order from melting; sizes from mass action; times from a run "
-                "model fitted on two real CTCE runs (BRAF exon 15, Hinselwood "
-                "et al. 2005, and GSTP1 rs1695, OY plate T9; rms 0.12 min): "
-                "each species slowed by the share of its melting domain open "
-                "at the run temperature.  Minutes as in the "
-                f"{cesim.RUNS[self.sim['spacing']]['label']} run.  Two "
+                "model fitted on real CTCE runs (BRAF exon 15, Hinselwood et "
+                "al. 2005; GSTP1 rs1695, OY plate T9; BRCA1 rs799923 run at "
+                "17 temperatures, Ekstrøm et al. 2007): each species slowed "
+                "by the share of its melting domain open at the run "
+                "temperature.  Minutes as in the "
+                f"{cesim.RUNS[self.sim['spacing']]['label']} run.  Three "
                 "fragments: for others read the pattern (homoduplexes close, "
-                "heteroduplexes minutes later), not the exact minutes.")
+                "heteroduplexes minutes later), not the exact minutes.  "
+                "The gap between the two heteroduplexes may be off: across "
+                "24 published fragments it was "
+                f"{cesim.HET_GAP_SPREAD[0]:g}-{cesim.HET_GAP_SPREAD[1]:g} "
+                "times the computed one.")
+            if cesim.run_beyond_data(self.sim["spacing"],
+                                     self.sim.get("run_temp") or 0.0):
+                self.basis.setText(
+                    self.basis.text() + "  This hot (over ~2.7 °C above the "
+                    "wild type's Tm) the model closes the gaps, but in the "
+                    "BRCA1 temperature series they levelled off at about a "
+                    "third of their maximum.")
         elif self.sim["spacing"] == "melting":
             self.basis.setText(
                 "Order and spacing from melting: each peak elutes in "
@@ -426,6 +606,12 @@ class SimulatedCEDialog(QDialog):
                 "Order from melting (right for 27/27 fragments of the 2007 "
                 "study); sizes from mass action; spacing is the typical "
                 "observed layout, not a prediction for this fragment.")
+        low = self.sim.get("below_practical") or []
+        if low:
+            self.basis.setText(
+                self.basis.text() + f"  Below 0.1 % ({', '.join(low)}): Taq "
+                "errors and sampling set the practical limit however much "
+                "is injected (Hinselwood et al. 2005).")
         self.chart.zoom = self.zoom_spin.value()
         self.chart.set_sim(self.sim)
         peaks = self.sim["peaks"]
@@ -435,7 +621,9 @@ class SimulatedCEDialog(QDialog):
             if not pk["detected"]:
                 share += "  (below limit)"
             tm = pk.get("tm_site")
-            cells = [str(r + 1), pk["name"], pk["label"],
+            extra = ([pk.get("pair") or "", str(pk.get("site") or "")]
+                     if self.three else [])
+            cells = [str(r + 1), pk["name"], pk["label"], *extra,
                      f"{tm:.2f}" if isinstance(tm, (int, float)) else "",
                      f"{pk['dtm']:+.2f} °C",
                      (f"{pk['pos']:.2f} min" if self.sim["unit"] == "min"
@@ -447,7 +635,6 @@ class SimulatedCEDialog(QDialog):
                     it.setForeground(QColor(COLOURS.get(pk["name"], TRACE)))
                 self.table.setItem(r, c, it)
         self.table.resizeColumnsToContents()
-        self.table.resizeRowsToContents()
         h = self.table.horizontalHeader().height() + 2 * self.table.frameWidth()
         h += sum(self.table.rowHeight(r) for r in range(self.table.rowCount()))
         self.table.setFixedHeight(h + 2)

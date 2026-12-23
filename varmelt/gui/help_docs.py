@@ -279,10 +279,15 @@ wt + mutant mix) gives in CTCE, in predicted elution order.
     tooltip says why) and the curves disappear; the tick is kept, so they
     come back when you untick pairs.  Single sequences, MAMA items and
     indels get no heteroduplex curves.</li>
-<li><b>Simulated CE</b> &mdash; select a wt/mut pair with a single-base
-    change and press <b>Simulated CE&hellip;</b> (beside Heteroduplexes; also
+<li><b>Simulated CE</b> &mdash; draw (tick) a wt/mut pair with a
+    single-base change and press <b>Simulated CE&hellip;</b> (beside Heteroduplexes; also
     Design &rarr; Simulated CE of the selected pair&hellip;, Ctrl+E) to see the
     electropherogram the assay should give, before primers are ordered.
+    The window simulates the pair drawn in the melt chart: with
+    several pairs drawn it takes the highlighted one if that is drawn, else
+    it asks which; only when no pair is drawn does it take the highlighted
+    list item.  The window's header names the variant (base and change), so
+    you can check it is the pair you are looking at.
     <ul>
     <li><b>What is predicted:</b> which four peaks there are and their order
         (from melting, as above), and how much of each there is.  The amounts
@@ -300,27 +305,55 @@ wt + mutant mix) gives in CTCE, in predicted elution order.
         shows the major peak shrink as the others grow.  Peaks have the CE
         shape: a sharp front (the sample stacks at injection) and a tail
         behind.</li>
-    <li><b>Spacing</b> (box beside the slider): the two <i>Run model</i>
+    <li><b>Spacing</b> (box beside the slider): the three <i>Run model</i>
         choices, the default, give elution times in minutes.  Each duplex is
         slowed by the share of its melting domain that is open at the run
         temperature, from its Tm at the variant base relative to the wild
-        type.  The model is fitted on two real CTCE runs together: BRAF exon
+        type.  The model is fitted on three real CTCE fragments together: BRAF exon
         15 with the 3&prime; clamp (Hinselwood, Abrahamsen &amp;
         Ekstr&oslash;m, <i>Electrophoresis</i> 2005, Fig. 3: wild type
         32.2&nbsp;min, D594G mutant homoduplex 31.8, its heteroduplexes 35.0
         and 35.5, V600E mutant homoduplex 32.4) and GSTP1 rs1695 with the
         5&prime; clamp (OY plate T9, medians of 42 heterozygotes: G/G 21.90,
-        A/A 22.78, G&middot;T 24.64, A&middot;C 25.55&nbsp;min).  How the
-        duplexes respond to melting is shared; each run has its own time
-        scale and run temperature, so <i>Run model: BRAF 2005 run</i> and
-        <i>Run model: OY rs1695 T9 run</i> show the same prediction in the
-        minutes of either run.  It gives back all nine times with an rms of
-        0.12&nbsp;min (worst 0.16).  Fitted on BRAF alone, the rs1695
-        homoduplexes came out 0.38&nbsp;min apart against 0.88 measured; the
-        joint fit gives 0.64.  The slider is then the <b>Run temperature</b>
-        against the chosen run (&plusmn;12&nbsp;&deg;C): colder, less melts and
-        every duplex runs together; warmer, the peaks first spread further
-        apart, then everything melts and they merge again.  Two fragments are
+        A/A 22.78, G&middot;T 24.64, A&middot;C 25.55&nbsp;min), and BRCA1
+        rs799923 T&gt;C run at 17 mean temperatures from 41.5 to
+        57.5&nbsp;&deg;C (Ekstr&oslash;m, Bj&oslash;rheim &amp; Thilly,
+        <i>BMC Genetics</i> 2007, Fig. 3B: seconds from peak 1 to peaks 2, 3
+        and 4).  How the duplexes respond to melting is shared; each run has
+        its own time scale and run temperature, so the three <i>Run
+        model</i> choices show the same prediction in the minutes of each
+        run.  It gives back the BRAF and T9 times with an rms of
+        0.12&nbsp;min (worst 0.17) and the BRCA1 series up to 51.5&nbsp;&deg;C
+        with an rms of 23&nbsp;s.  The slider is the <b>Run temperature</b>
+        against the chosen run (&plusmn;12&nbsp;&deg;C).  The BRCA1 series
+        backs the way it moves: the peaks start to separate about
+        6&nbsp;&deg;C below the wild type's Tm, are furthest apart about
+        1.3&nbsp;&deg;C below it (BRAF and T9 were run some 2.5&nbsp;&deg;C
+        colder than that), and close again above.  Two things it does not
+        follow: in BRCA1 the model puts the homoduplexes up to 116&nbsp;s
+        apart against 85 measured (and the last heteroduplex 255 against
+        285), so homoduplex gaps may be drawn about a third too wide; and
+        more than about 2.7&nbsp;&deg;C above the wild type's Tm the
+        measured gaps levelled off at about a third of their maximum instead
+        of closing, which the window notes.  <b>Cycling &plusmn;</b> sets how
+        far the temperature cycles either side of the run temperature (each
+        preset starts at its own: BRCA1 &plusmn;1.5&nbsp;&deg;C; BRAF and T9
+        were fitted as if constant).  The chamber ramps linearly up and down
+        (0.14 / 0.06&nbsp;&deg;C/s, Ekstr&oslash;m, Warren &amp; Thilly,
+        <i>Electrophoresis</i> 2012), so a duplex is slowed for the share of
+        the cycle spent above its Tm, and the gap between two duplexes grows
+        with the time the temperature spends between their Tm values.  A
+        narrow cycle separates strongly near the right temperature, and the
+        least stable duplex leaves the main peak first; a wide sweep covers
+        every fragment's Tm, so the gaps follow &Delta;Tm whatever the
+        fragment, but are smaller.  BRCA1 was run both ways (20&nbsp;min of
+        cycling): the 47&ndash;59&nbsp;&deg;C sweep kept 50&ndash;56&nbsp;% of
+        the 47&ndash;50&nbsp;&deg;C gaps, and the model, with nothing refitted,
+        gives 46&ndash;55&nbsp;%.  The gap between the two heteroduplexes
+        comes from the computed &Delta;Tm and may be off for a given
+        fragment: across 24 published fragments the measured gap was
+        0.8&ndash;2 times the computed one (no general bias), and the window
+        says so.  Three fragments are
         not many: for other fragments read the pattern (homoduplexes close,
         heteroduplexes minutes later), not the exact minutes.
         Heteroduplexes of A&harr;T SNPs (no A&middot;A / T&middot;T mismatch
@@ -335,10 +368,30 @@ wt + mutant mix) gives in CTCE, in predicted elution order.
     <li><b>Separation</b> slider: 100&nbsp;% = the typical spacing inside the
         temperature window; towards 0&nbsp;% every duplex runs as one peak,
         as when the run is too cold or too hot.</li>
-    <li><b>Detection limit</b> (1&nbsp;% by default): peaks with a smaller
-        share are marked &ldquo;below limit&rdquo;; the dashed line is the
-        height of a homoduplex at the limit, and <b>Noise</b> is scaled so it
-        stands three noise spreads high.  <b>Height zoom</b> magnifies small
+    <li><b>Detection limit</b> (0.3&nbsp;% by default, the level of the BRAF
+        CTCE paper: 0.31 / 0.26 / 0.1&nbsp;% for V600E / V600D / D594G):
+        peaks with a smaller share are marked &ldquo;below limit&rdquo;; the
+        dashed line is the height of a peak at the limit at normal injection,
+        and <b>Noise</b> is scaled so it stands three noise spreads high.
+        <b>Injection</b>: <i>Normal</i> (10&nbsp;kV for 15&nbsp;s) or
+        <i>Double</i> (30&nbsp;s), which loads twice the sample: every peak
+        twice as tall on the same noise, so half the share is seen (in the
+        paper V600R's heteroduplexes were clearly seen at 0.24&nbsp;% only with
+        double injection).  Below about 0.1&nbsp;% allele share the window
+        notes that Taq errors and sampling set the practical limit however
+        much is injected.  <b>Primer peak</b> adds the free labelled primer
+        left after PCR.  In the three-primer system it is the 42-nt 6-FAM
+        GC-clamp oligo, the same molecule in every assay, so it runs at about
+        the same time in every fragment of a run and does not move with
+        temperature.  A two-primer design (KRAS exon 1: a labelled 60-mer
+        carrying the clamp and a 20-mer reverse primer) has a different
+        labelled primer and position.  If the PCR used up the primer there is
+        no primer peak at all; free FAM label or a labelled primer-dimer may
+        show instead.  Its position, 81&nbsp;% of the run's unmelted time
+        T0, is from Ekstr&oslash;m, Warren &amp; Thilly 2012 (Fig. 2: residual
+        42-mer primer at about 17&nbsp;min against about 21&nbsp;min for the
+        annealed fragments); the OY T9 traces show no consistent early peak,
+        maybe because the primer was used up.  <b>Height zoom</b> magnifies small
         heteroduplexes beside a large wildtype peak.  <b>Taq stutter / +A</b>
         (on by default) adds the two satellites every real peak has, measured
         on OY rs1695 plate T9 for homo- and heteroduplexes alike: a shoulder
@@ -346,11 +399,46 @@ wt + mutant mix) gives in CTCE, in predicted elution order.
         behind (one scan is 1/105&nbsp;min).  The peak shape itself is
         measured there too: about 3 scans from 10&nbsp;% to the top, 2 back
         down to half. <b>Single-strand peak</b> a small
-        peak that does not move with temperature.</li>
+        peak that does not move with temperature.  It is drawn as a broader,
+        symmetric (normal) peak without the sharp front and tail of the
+        duplexes: single strands do not melt and re-anneal like the
+        duplexes, and their arrival is a spread of chances &mdash; a few take
+        a long way through the capillary, a few nearly the straight line,
+        most entangle a little.</li>
     <li>The table lists each peak with its Tm at the variant base and its
         share; <b>Save image&hellip;</b>, <b>Save trace CSV&hellip;</b> and
         <b>Copy table</b> keep the result.  Indels and tandem changes have no
         heteroduplex model and are refused.</li>
+    </ul></li>
+<li><b>Simulated CE of three alleles</b> &mdash; select a wt/mut pair and
+    press <b>3 alleles&hellip;</b> (beside Simulated CE&hellip;; also Design
+    &rarr; Simulated CE of three alleles&hellip;, Ctrl+Shift+E).  Choose the
+    second variant: another pair in the project with the same wild type
+    (e.g. the two BRAF examples, V600E and D594G) or type a base position and
+    a new base.  A sample with three alleles gives nine duplexes: three
+    homoduplexes and, for each pair of alleles, two heteroduplexes (either
+    allele on top).
+    <ul>
+    <li><b>Amounts</b>: mass action over three alleles, a duplex of allele
+        <i>i</i> on allele <i>j</i> has share
+        f<sub>i</sub>&middot;f<sub>j</sub>; the nine peaks add up to 40.  One
+        slider per variant, the wild type is the rest; pushing one variant up
+        makes the other give way.  Buttons: a third each, 50/25/25, 80/10/10,
+        90/5/5, 98/1/1.  At 90/5/5 the two variant homoduplexes and the
+        variant&times;variant heteroduplexes are 0.25&nbsp;% each: a rare
+        variant shows only in its heteroduplexes with the wild type.</li>
+    <li><b>Positions</b>: when the two variants are at different bases, the
+        heteroduplexes between them carry two mismatches (labelled e.g.
+        G&middot;T + T&middot;T) and are the least stable.  Each duplex is
+        placed by its Tm change from the wild type at the variant base where
+        that change is largest (the <i>Site</i> column), then by the run model
+        or the melting spacing (the typical layout is for four peaks only).
+        Two variants on neighbouring bases (a tandem mismatch) are refused;
+        two at the same base (a tri-allelic SNV) are fine.</li>
+    <li>Warnings: species within 0.1&nbsp;&deg;C of each other may
+        co-migrate; variants in different melting domains make the
+        double-mismatch heteroduplexes the least certain; A&middot;A /
+        T&middot;T mismatches have no data.</li>
     </ul></li>
 <li><b>Published mismatch parameters</b> &mdash; the command line can use
     the SantaLucia-lab nearest-neighbour mismatch stacks instead of the KRAS

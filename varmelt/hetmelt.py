@@ -368,6 +368,240 @@ def heteroduplex_profiles(frag_x: str, frag_y: str, na: float = 0.013,
                                                 mismatch_params)]
 
 
+@functools.lru_cache(maxsize=512)
+def _het_profile_multi(seq_x: str, seq_y: str, sites, na: float):
+    """Per-base Tm of the X-top / Y-bottom duplex with one or more mismatches:
+    *sites* is a tuple of ``(v, terms)`` (0-based mismatch base, the terms
+    of :func:`_het_profile`).  Each mismatch penalises the stacks left and
+    right of it, on the geometric mean of the two homoduplex stacks; with
+    one site this is :func:`_het_profile`."""
+    n = len(seq_x)
+    kx = R._stack_keys(seq_x)
+    ky = R._stack_keys(seq_y)
+    pen_sites = []
+    for v, ddg in sites:
+        for k, t in zip((v + 1, v + 2), _stack_terms(ddg)):
+            if 2 <= k <= n:
+                pen_sites.append((k, t))
+    stacks = sorted({k for k, _ in pen_sites})
+
+    def weights(t_k):
+        sx, _ = R._s_nn(kx, t_k, na)
+        sy, _ = R._s_nn(ky, t_k, na)
+        for k in stacks:
+            w = math.sqrt(sx[k] * sy[k])
+            for kk, (dh, ds) in pen_sites:
+                if kk == k:
+                    w *= math.exp(-1000.0 * (dh - t_k * ds / 1000.0)
+                                  / (RCAL * t_k))
+            sx[k] = w
+        s_rl = [0.0] * (n + 2)
+        for i in range(2, n + 1):
+            s_rl[n + 2 - i] = sx[i]
+        return sx, s_rl
+
+    return tuple(R._scan_profile(n, weights))
+
+
+def predict_three(wt: str, mut1: str, mut2: str,
+                  clamp_seq: str = DEFAULT_CLAMP, clamp_side="5'",
+                  na: float = 0.013,
+                  mismatch_params: str = DEFAULT_MISMATCH_PARAMS,
+                  names=("wt", "mut1", "mut2")) -> dict:
+    """Predicted CTCE peaks of a sample with three alleles of one fragment:
+    the wildtype and two single-base variants (amplicons 5'->3' without
+    clamp, same length).  The variants may sit at two bases (e.g. BRAF V600E
+    and D594G: the mut1/mut2 heteroduplexes then carry two mismatches) or at
+    the same base (a tri-allelic SNV).
+
+    Nine species: three homoduplexes and, for each pair of alleles, the two
+    heteroduplexes (either allele on top).  Each species' stability is its
+    Tm difference from the wildtype homoduplex at the variant base where
+    that difference is largest (``dtm``; ``tm_site`` and ``site`` say which
+    base): a duplex is slowed by the weakest place it opens, and a variant
+    that stabilises its own base hardly moves the other.  Species are named
+    Homo1-3 and Hetero1-6 in order of stability (first eluting first).
+
+    Returns the keys of :func:`predict_pair` (``pattern_empirical`` None,
+    ``variant`` for mut1) plus ``n_alleles`` 3, ``alleles`` (the three
+    *names*), ``variants`` (one dict per variant) and, per species,
+    ``alleles`` ``(top, bottom)`` allele indices (0 wt, 1 mut1, 2 mut2),
+    ``dtm``, ``site``.  Raises ``ValueError`` for an indel, a variant of
+    more than one base, identical alleles or adjacent variant bases (a
+    tandem mismatch is not modelled)."""
+    seqs = [_clean(x, w) for x, w in ((wt, "wildtype amplicon"),
+                                      (mut1, "first mutant amplicon"),
+                                      (mut2, "second mutant amplicon"))]
+    if len({len(x) for x in seqs}) != 1:
+        raise ValueError("three-allele simulation needs single-base "
+                         "variants: the three amplicons differ in length")
+    if len(set(seqs)) != 3:
+        raise ValueError("the three alleles must all differ")
+    if mismatch_params not in MISMATCH_PARAMS:
+        raise ValueError(f"mismatch_params must be one of "
+                         f"{', '.join(MISMATCH_PARAMS)}")
+    variants = []
+    for m in seqs[1:]:
+        d = [k for k in range(len(m)) if m[k] != seqs[0][k]]
+        if len(d) != 1:
+            raise ValueError("each variant must change exactly one base of "
+                             "the wildtype")
+        variants.append(d[0])
+    side = norm_clamp_side(clamp_side)
+    clamp = _clean(clamp_seq, "clamp sequence") if (side and clamp_seq) \
+        else ""
+    if variants[0] != variants[1] and abs(variants[0] - variants[1]) < 2:
+        raise ValueError("the two variants are on neighbouring bases: their "
+                         "heteroduplex is a tandem mismatch, not modelled")
+    return _predict_three(tuple(seqs), clamp, side, float(na),
+                          mismatch_params, tuple(names))
+
+
+@functools.lru_cache(maxsize=64)
+def _predict_three_cached(seqs, clamp, side, na, params, names):
+    frags = []
+    off = 0
+    for x in seqs:
+        f, off = attach_clamp(x, clamp, side)
+        frags.append(f)
+    side = side if clamp else None
+    sites = sorted({k + off for k in range(len(seqs[0]))
+                    if len({x[k] for x in seqs}) > 1})
+    homo = [_homo_profile(f, na) for f in frags]
+    p0 = homo[0]
+    warnings = []
+    flags = {"lowest_domain": True, "placeholder_ddg": False,
+             "indel": False, "homoduplex_tie": False, "co_migration": []}
+
+    def stability(prof):
+        best = None
+        for v in sites:
+            d = prof[v] - p0[v]
+            if best is None or abs(d) > abs(best[0]) + 1e-9:
+                best = (d, v)
+        return best
+
+    species = []
+    for i, f in enumerate(frags):
+        d, v = stability(homo[i])
+        base = f[v]
+        species.append({"kind": "homoduplex", "allele": seqs[i][v - off],
+                        "alleles": (i, i), "label": f"{base}/{base}"
+                        if len(sites) == 1 else f"{names[i]}/{names[i]}",
+                        "top": None, "bottom": None, "mismatch": None,
+                        "ddg": None, "dtm": d, "site": v,
+                        "tm_site": homo[i][v]})
+    for i in range(3):
+        for j in range(3):
+            if i == j:
+                continue
+            top, oth = frags[i], frags[j]
+            mm_sites, labels, mms, ddgs = [], [], [], []
+            for v in sites:
+                if top[v] == oth[v]:
+                    continue
+                t, b = top[v], oth[v].translate(_COMP)
+                mm = mismatch_type(t, b)
+                terms, ddg = _mismatch_terms(top, oth, v, mm, params)
+                mm_sites.append((v, terms))
+                labels.append(f"{t}\u00b7{b}")
+                mms.append(mm)
+                ddgs.append(ddg)
+                if mm in PLACEHOLDER_DDG and params == "kras-fit":
+                    flags["placeholder_ddg"] = True
+            prof = _het_profile_multi(top, oth, tuple(mm_sites), na)
+            d, v = stability(prof)
+            species.append({
+                "kind": "heteroduplex", "allele": None, "alleles": (i, j),
+                "label": " + ".join(labels), "top": None, "bottom": None,
+                "mismatch": "+".join(mms), "ddg": ddgs[0] if len(ddgs) == 1
+                else ddgs, "dtm": d, "site": v, "tm_site": prof[v]})
+    if any(math.isnan(s["tm_site"]) for s in species):
+        raise ValueError("a variant base does not melt inside the 40-120 "
+                         "\u00b0C scan; no prediction possible")
+    if flags["placeholder_ddg"]:
+        warnings.append("an A\u00b7A / T\u00b7T mismatch has no data "
+                        "(placeholder ddG 4.0 kcal/mol): those "
+                        "heteroduplexes are placed by a guess")
+    if len(sites) == 2:
+        dom = _domain(p0, sites[0])
+        if not dom[0] <= sites[1] <= dom[1]:
+            warnings.append(
+                "the two variants are in different melting domains: each "
+                "duplex is placed by the variant base that changes it most; "
+                "the double-mismatch heteroduplexes are the least certain")
+    species.sort(key=lambda s: -s["dtm"])
+    nh = ne = 0
+    for s in species:
+        if s["kind"] == "homoduplex":
+            nh += 1
+            s["name"] = f"Homo{nh}"
+        else:
+            ne += 1
+            s["name"] = f"Hetero{ne}"
+    for a, b in zip(species, species[1:]):
+        if abs(a["dtm"] - b["dtm"]) < TIE_TOL:
+            flags["co_migration"].append((a["name"], b["name"]))
+    if flags["co_migration"]:
+        flags["homoduplex_tie"] = any(
+            a.startswith("Homo") and b.startswith("Homo")
+            for a, b in flags["co_migration"])
+        warnings.append(
+            "may co-migrate (< 0.1 \u00b0C apart): " + ", ".join(
+                f"{a} / {b}" for a, b in flags["co_migration"]))
+    amp = [x for x in p0[off:off + len(seqs[0])] if not math.isnan(x)]
+    if amp:
+        low = sorted(amp)[len(amp) // 10]
+        far = [v for v in sites if p0[v] - low > LOW_DOMAIN_TOL]
+        if far:
+            flags["lowest_domain"] = False
+            warnings.append(
+                f"variant base {far[0] - off + 1} is not in the lowest-"
+                f"melting domain (Tm {p0[far[0]]:.1f} \u00b0C vs lowest "
+                f"~{low:.1f} \u00b0C); fragments like this fitted worst")
+    t0 = species[0]["dtm"]
+    span = t0 - species[-1]["dtm"]
+    pattern = [round((t0 - s["dtm"]) / span, 3) if span > 0 else 0.0
+               for s in species]
+    out = []
+    for s in species:
+        out.append({
+            "name": s["name"], "kind": s["kind"], "label": s["label"],
+            "allele": s["allele"], "alleles": s["alleles"],
+            "pair": " / ".join(names[k] for k in s["alleles"]),
+            "top": s["top"], "bottom": s["bottom"],
+            "mismatch": s["mismatch"], "ddg": s["ddg"],
+            "tm_site": _r3(s["tm_site"]), "dtm": _r3(s["dtm"]),
+            "site": s["site"] - off + 1, "tm_domain": float("nan")})
+    vinfo = []
+    for k, x in enumerate(seqs[1:], start=1):
+        v = next(i for i in range(len(x)) if x[i] != seqs[0][i])
+        vinfo.append({"name": names[k], "pos": v + 1, "ref": seqs[0][v],
+                      "alt": x[v], "type": "snv"})
+    return {
+        "n_alleles": 3, "alleles": list(names), "variants": vinfo,
+        "species": out,
+        "order": " ".join(s["label"] for s in out),
+        "pattern_model": pattern, "pattern_empirical": None,
+        "variant": dict(vinfo[0]),
+        "fragment": {"length": len(frags[0]), "clamp_side": side,
+                     "clamp_len": len(clamp) if side else 0,
+                     "variant_index": sites[0]},
+        "flags": flags, "warnings": warnings, "na": na, "measure": "site",
+        "mismatch_params": params,
+        "model": (MODEL if params == "kras-fit" else MODEL_NN)
+        + "; three alleles: per species the largest Tm change from the "
+          "wildtype at the variant bases",
+        "model_version": MODEL_VERSION,
+    }
+
+
+def _predict_three(seqs, clamp, side, na, params, names):
+    import copy
+    return copy.deepcopy(_predict_three_cached(seqs, clamp, side, na,
+                                               params, names))
+
+
 def _domain(prof, v, tol=DOMAIN_TOL):
     """Contiguous bases around *v* whose Tm is within *tol* of ``prof[v]``."""
     lo = hi = v
