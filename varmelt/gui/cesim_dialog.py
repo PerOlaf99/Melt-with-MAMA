@@ -133,6 +133,14 @@ class CEChart(QWidget):
         p.setClipRect(plot)
         p.drawPath(path)
         p.restore()
+        # on the chart itself, so a saved image carries it too
+        it = QFont(p.font())
+        it.setItalic(True)
+        p.setFont(it)
+        p.setPen(QColor("#8a6a20"))
+        p.drawText(QPointF(plot.left() + 6, plot.top() + fm.ascent() + 4),
+                   "Simulated: an approximation, not a measured trace")
+        p.setFont(self.font())
         if self.zoom > 1:
             p.setPen(QColor("#555555"))
             s = f"height ×{self.zoom:g}: tall peaks cut off"
@@ -220,7 +228,7 @@ class SimulatedCEDialog(QDialog):
         self.sim = None
         self.three = pred.get("n_alleles") == 3
         self.names = pred.get("alleles") or ["wt", "mut"]
-        self.setWindowTitle(f"Simulated CE — {name}")
+        self.setWindowTitle(f"Simulated CE (approximation) — {name}")
         self.setAttribute(Qt.WA_DeleteOnClose)
         self.resize(960, 1000 if pred.get("n_alleles") == 3 else 800)
         lay = QVBoxLayout(self)
@@ -235,6 +243,12 @@ class SimulatedCEDialog(QDialog):
             f"<b>{pred['order']}</b>")
         head.setWordWrap(True)
         lay.addWidget(head)
+        approx = QLabel("<b>\u26a0 " + cesim.APPROXIMATION_NOTE.split(":")[0]
+                        + ":</b>" + cesim.APPROXIMATION_NOTE.split(":", 1)[1])
+        approx.setWordWrap(True)
+        approx.setStyleSheet("color:#7a4a00; background:#fff4d6; "
+                             "border:1px solid #e0b860; padding:4px;")
+        lay.addWidget(approx)
         self.basis = QLabel()
         self.basis.setWordWrap(True)
         self.basis.setStyleSheet("color:#555;")

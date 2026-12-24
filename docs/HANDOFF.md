@@ -25,6 +25,9 @@ All committed and pushed (main). What changed since the 12-23 section below
   was tried too (R 0.33, BRCA1 14 s, BRAF+T9 0.13 vs 0.12 min): not adopted.
 - Peak labels in the CE chart sit above the trace under their whole width
   (no longer covering a neighbouring peak), stacked when they would overlap.
+- The simulation states it is an approximation, with the papers behind it:
+  banner in the window (`cesim.APPROXIMATION_NOTE`), a line on the chart
+  (so saved images carry it), the window title, and the manual.
 - **Mismatch values** tested on the 27-fragment data: kras-fit stays (see
   `docs/hetfit_2007/README.md`); recommend NOT applying the archive refit.
 - Papers used (in `~/Nedlastinger` on the home PC): `Braf_CTCE.pdf`,

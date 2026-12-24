@@ -114,6 +114,20 @@ import functools
 import math
 import random
 
+#: Shown with every simulation (window banner, chart, manual).
+APPROXIMATION_NOTE = (
+    "Approximation, not a measurement: the order of the peaks is computed "
+    "from melting and their sizes from mass action, but the times come "
+    "from a simple two-state run model (Ekstrøm, Warren & Thilly, "
+    "Electrophoresis 2012;33:1162) fitted on three fragments: BRAF exon 15 "
+    "(Hinselwood, Abrahamsen & Ekstrøm, Electrophoresis 2005;26:2553), "
+    "BRCA1 rs799923 at 17 temperatures (Ekstrøm, Bjørheim & Thilly, BMC "
+    "Genet 2007;8:54) and GSTP1 rs1695 (OY plate T9, unpublished).  Real "
+    "fragments can differ by minutes; across the 24 fragments of the 2007 "
+    "study the gap between the heteroduplexes was 0.82-2 times the computed "
+    "one.  Peak shape, primer and noise are typical, not this assay's.  "
+    "Use it to judge the pattern to expect, and check it on a real run.")
+
 #: Sum of the four duplex peak heights (each 10 for a 50/50 sample).
 SCALE = 40.0
 

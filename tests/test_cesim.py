@@ -384,3 +384,11 @@ def test_heteroduplex_gap():
     assert all(p["dtm"] == q["dtm"] for p, q in zip(s0["peaks"], s1["peaks"]))
     assert cesim.simulate(pred, spacing="run")["het_gap"] == 1.0
     assert cesim.simulate(pred, spacing="melting")["het_gap"] is None
+
+
+def test_approximation_note():
+    """The simulation says it is an approximation (window, chart, manual)."""
+    from varmelt.gui import help_docs
+    assert cesim.APPROXIMATION_NOTE.startswith("Approximation")
+    assert "approximation, not a measurement" in " ".join(
+        str(v) for v in vars(help_docs).values() if isinstance(v, str))

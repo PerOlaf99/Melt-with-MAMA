@@ -283,6 +283,20 @@ wt + mutant mix) gives in CTCE, in predicted elution order.
     single-base change and press <b>Simulated CE&hellip;</b> (beside Heteroduplexes; also
     Design &rarr; Simulated CE of the selected pair&hellip;, Ctrl+E) to see the
     electropherogram the assay should give, before primers are ordered.
+    <b>The simulation is an approximation, not a measurement.</b>  The order
+    of the peaks is computed from melting and their sizes from mass action,
+    but the times come from a simple two-state run model (Ekstr&oslash;m,
+    Warren &amp; Thilly, <i>Electrophoresis</i> 2012;33:1162) fitted on three
+    fragments: BRAF exon 15 (Hinselwood, Abrahamsen &amp; Ekstr&oslash;m,
+    <i>Electrophoresis</i> 2005;26:2553), BRCA1 rs799923 run at 17
+    temperatures (Ekstr&oslash;m, Bj&oslash;rheim &amp; Thilly, <i>BMC
+    Genet</i> 2007;8:54) and GSTP1 rs1695 (OY plate T9, unpublished).  A real
+    fragment can differ by minutes; across the 24 fragments of the 2007
+    study the gap between the heteroduplexes was 0.82&ndash;2 times the
+    computed one.  Peak shape, primer and noise are typical, not your
+    assay's.  Full references in section 11.  Use it to judge the pattern to expect,
+    and check it on a real run.  The window and the chart (also a saved
+    image) say so.
     The window simulates the pair drawn in the melt chart: with
     several pairs drawn it takes the highlighted one if that is drawn, else
     it asks which; only when no pair is drawn does it take the highlighted
@@ -610,7 +624,7 @@ the melt maps in MeltScope are for.
     Ekstr&oslash;m PO, Bj&oslash;rheim J 2006 (sieving matrices; 4-peak
     positions of 22 fragments) &mdash; the 2006 spacing pattern.</li>
 <li>Ekstr&oslash;m PO, Warren DJ, Thilly WG. Separation principles of cycling
-    temperature capillary electrophoresis. <i>Electrophoresis</i> 2012.
+    temperature capillary electrophoresis. <i>Electrophoresis</i> 2012;33:1162.
     doi:10.1002/elps.201100550</li>
 <li>Ekstr&oslash;m PO, Khrapko K, Li-Sucholeiki XC, Hunter IW, Thilly WG.
     Analysis of mutational spectra by denaturing capillary electrophoresis.
