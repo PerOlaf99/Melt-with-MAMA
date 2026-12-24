@@ -353,7 +353,14 @@ wt + mutant mix) gives in CTCE, in predicted elution order.
         comes from the computed &Delta;Tm and may be off for a given
         fragment: across 24 published fragments the measured gap was
         0.8&ndash;2 times the computed one (no general bias), and the window
-        says so.  Three fragments are
+        says so.  <b>Heteroduplex gap &times;</b> spreads the two
+        heteroduplexes apart in Tm by that factor: computed, they are often
+        only 0.4&ndash;0.5&nbsp;&deg;C apart and leave the main peak almost
+        together.  BRCA1's gap in the wide sweep was 2.4 times the computed
+        one, and with &times;2.4 (its preset) the least stable heteroduplex
+        leaves the main peak first, the other follows, then the mutant
+        homoduplex, as in the measured series (BRAF and T9 start at
+        &times;1).  Three fragments are
         not many: for other fragments read the pattern (homoduplexes close,
         heteroduplexes minutes later), not the exact minutes.
         Heteroduplexes of A&harr;T SNPs (no A&middot;A / T&middot;T mismatch

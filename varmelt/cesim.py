@@ -145,7 +145,7 @@ RUNS = {
             (-3.228, 25.55, "rs1695 A.C (Het2)"))},
     "run_brca1": {
         "label": "BRCA1 rs799923, Ekstrøm et al. 2007, 48.5 °C",
-        "t0": 24.809, "s": 48.5 - 49.775, "amp": 1.5,
+        "t0": 24.809, "s": 48.5 - 49.775, "amp": 1.5, "het_gap": 2.4,
         "calibration": (
             (0.0, 26.9, "BRCA1 #1 wildtype homoduplex (peak 1)"),
             (-1.508, 28.2, "BRCA1 #1 mutant homoduplex (peak 2)"),
@@ -177,6 +177,13 @@ RUN_PLATEAU_S = 2.7
 #: half; median 1.12, single-domain fragments 0.86): no general bias, but
 #: fragment by fragment it may be off by that much.
 HET_GAP_SPREAD = (0.82, 2.0)
+#: Range of the heteroduplex-gap control: the two heteroduplexes' dTm
+#: spread apart (or together) by this factor around their mean.  Each run
+#: preset starts at its own (BRCA1 2.4: its gap in the 2007 wide sweep was
+#: 2.4 times the computed one; with it the BRCA1 series puts the least
+#: stable heteroduplex out first and the other after it, as measured, rms
+#: 23 -> 18 s; BRAF and T9 1).
+HET_GAP_RANGE = (0.8, 2.5)
 #: Upper limit of the cycling control (deg C either side); the 2007
 #: 27-fragment runs used +-6 (47-59 deg C).
 CYCLE_AMP_MAX = 6.0
@@ -353,7 +360,8 @@ def simulate(pred: dict, mut_fraction: float = 0.5, separation: float = 1.0,
              stutter: bool = True, front: bool = False,
              seed: int = 1, spacing: str = "run",
              run_temp: float = 0.0, fractions=None, primer: bool = False,
-             injection: float = 1.0, cycle_amp: float | None = None) -> dict:
+             injection: float = 1.0, cycle_amp: float | None = None,
+             het_gap: float | None = None) -> dict:
     """Simulated CTCE trace of the SNV prediction *pred*
     (:func:`varmelt.hetmelt.predict_pair`).
 
@@ -373,7 +381,10 @@ def simulate(pred: dict, mut_fraction: float = 0.5, separation: float = 1.0,
     add the labelled-primer peak (position chosen, see :data:`PRIMER_POS`).
     *injection*: sample loaded against normal (2 = double injection time):
     every peak that much taller, the noise the same, so a peak is seen when
-    ``fraction * injection >= detection``.
+    ``fraction * injection >= detection``.  *het_gap* (run model only):
+    the two heteroduplexes of a pair drawn that many times further apart in
+    Tm around their mean (None: the preset's own, see :data:`HET_GAP_RANGE`);
+    each peak's ``dtm`` stays the computed one, ``dtm_run`` is the one drawn.
 
     Returns ``{"x", "y", "unit", "peaks", "front", "noise_sd",
     "detection_height", "scale", "spacing", "span_tm", "run_temp",
@@ -413,6 +424,10 @@ def simulate(pred: dict, mut_fraction: float = 0.5, separation: float = 1.0,
     by_name = dict(zip(("Homo1", "Homo2", "Hetero1", "Hetero2"),
                        pred.get("pattern_empirical") or ()))
     model = pred.get("pattern_model") or []
+    gap = (RUNS[spacing].get("het_gap", 1.0) if het_gap is None
+           else float(het_gap)) if is_run else None
+    if gap is not None:
+        gap = min(HET_GAP_RANGE[1], max(HET_GAP_RANGE[0], gap))
     peaks = []
     for k, s in enumerate(species):
         if three:
@@ -428,7 +443,7 @@ def simulate(pred: dict, mut_fraction: float = 0.5, separation: float = 1.0,
             dtm = (s["tm_site"] - wt_tm) if isinstance(
                 s.get("tm_site"), (int, float)) else 0.0
         if is_run:
-            pos = run_time(dtm, run_temp, spacing, cycle_amp)
+            pos = None           # after the heteroduplex gap, below
         else:
             base = model[k] if spacing == "melting" and k < len(model) \
                 else by_name.get(s["name"], CENTRE)
@@ -436,10 +451,22 @@ def simulate(pred: dict, mut_fraction: float = 0.5, separation: float = 1.0,
         peaks.append({
             "name": s["name"], "label": s["label"], "kind": s["kind"],
             "allele": s.get("allele"), "tm_site": s.get("tm_site"),
-            "dtm": dtm, "pos": pos, "fraction": frac,
+            "dtm": dtm, "dtm_run": dtm, "pos": pos, "fraction": frac,
             "pair": s.get("pair"), "site": s.get("site"),
             "height": SCALE * frac * inj, "detected": frac * inj >= detection,
         })
+    if is_run:
+        groups = {}
+        for pk, s in zip(peaks, species):
+            if pk["kind"] == "heteroduplex":
+                groups.setdefault(tuple(s.get("alleles") or ()), []).append(pk)
+        for g in groups.values():
+            if len(g) == 2 and gap != 1.0:
+                m = (g[0]["dtm"] + g[1]["dtm"]) / 2.0
+                for pk in g:
+                    pk["dtm_run"] = m + gap * (pk["dtm"] - m)
+        for pk in peaks:
+            pk["pos"] = run_time(pk["dtm_run"], run_temp, spacing, cycle_amp)
     pr_pos = (PRIMER_POS["min"] * RUNS[spacing]["t0"] if is_run
               else PRIMER_POS["rel"])
     ss_pos = (SS_POS["min"] * RUNS[spacing]["t0"] / RUNS["run"]["t0"]
@@ -508,6 +535,7 @@ def simulate(pred: dict, mut_fraction: float = 0.5, separation: float = 1.0,
             "run_temp": float(run_temp) if is_run else None,
             "cycle_amp": ((RUNS[spacing].get("amp", 0.0) if cycle_amp is None
                            else float(cycle_amp)) if is_run else None),
+            "het_gap": gap,
             "axis_note": AXIS_NOTES[spacing],
             "order": pred.get("order", ""),
             "warnings": list(pred.get("warnings") or []),

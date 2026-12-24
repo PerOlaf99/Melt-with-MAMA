@@ -346,3 +346,41 @@ def test_cycling_range_wide_vs_focused():
                          cycle_amp=6.0)
     assert sim["cycle_amp"] == 6.0
     assert cesim.PRIMER_POS["min"] == 0.81      # measured, 2012 Fig. 2
+
+
+def test_heteroduplex_gap():
+    """BRCA1's heteroduplex gap in the 2007 wide sweep was 2.4 times the
+    computed one; spread so, the BRCA1 series puts the least stable
+    heteroduplex out of the main peak first and the other after it (at
+    43.5 deg C measured 17 / 44 s), and fits better than at x1."""
+    B = cesim.BRCA1_SERIES
+    def series(g):
+        d = list(B["dtm"]); m = (d[1] + d[2]) / 2
+        d[1:] = [m + g * (x - m) for x in d[1:]]
+        res, at = [], {}
+        for i, T in enumerate(B["temps"]):
+            rt = T - 48.5
+            t1 = cesim.run_time(0.0, rt, "run_brca1")
+            fit = [(cesim.run_time(x, rt, "run_brca1") - t1) * 60 for x in d]
+            at[T] = fit
+            if T <= B["fitted_to"]:
+                res += [f - o for f, o in zip(fit, (B["d21"][i], B["d31"][i],
+                                                    B["d41"][i]))]
+        return math.sqrt(sum(r * r for r in res) / len(res)), at
+    rms1, at1 = series(1.0)
+    rms24, at24 = series(2.4)
+    assert rms24 < rms1 - 3.0
+    # first heteroduplex clearly behind the second at the onset (measured 0.39)
+    assert at24[43.5][1] / at24[43.5][2] < 0.6 < at1[43.5][1] / at1[43.5][2]
+    # the simulation uses the preset's own gap, and the control overrides it
+    pred = hetmelt.predict_pair(AMP, MUT)
+    assert cesim.RUNS["run_brca1"]["het_gap"] == 2.4
+    s0 = cesim.simulate(pred, spacing="run_brca1")
+    s1 = cesim.simulate(pred, spacing="run_brca1", het_gap=1.0)
+    assert s0["het_gap"] == 2.4 and s1["het_gap"] == 1.0
+    h0 = sorted(p["pos"] for p in s0["peaks"] if p["kind"] == "heteroduplex")
+    h1 = sorted(p["pos"] for p in s1["peaks"] if p["kind"] == "heteroduplex")
+    assert h0[1] - h0[0] > h1[1] - h1[0]
+    assert all(p["dtm"] == q["dtm"] for p, q in zip(s0["peaks"], s1["peaks"]))
+    assert cesim.simulate(pred, spacing="run")["het_gap"] == 1.0
+    assert cesim.simulate(pred, spacing="melting")["het_gap"] is None

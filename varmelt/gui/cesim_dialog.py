@@ -6,6 +6,8 @@ fraction sliders.
 Opened from the main window's **Simulated CE…** button.  Modal-less, one
 window per pair; the model is :mod:`varmelt.cesim`.
 """
+import bisect
+
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import (QColor, QFont, QFontMetrics, QPainter,
                            QPainterPath, QPen)
@@ -166,8 +168,19 @@ class CEChart(QWidget):
             label("labelled primer", X, max(fixed_line, Y - 6), "#555555",
                   self.font())
 
-        # labels over the peaks (stacked when peaks are close); a peak under
-        # the detection limit is labelled just above the limit line
+        # labels over the peaks, each above the highest point of the trace
+        # under its whole width (not only its own apex) so it never covers a
+        # neighbouring peak, and stacked when labels would overlap; a peak
+        # under the detection limit is labelled just above the limit line
+        tx = [px(x) for x in xs]
+
+        def trace_top(xa, xb):
+            i0 = bisect.bisect_left(tx, xa)
+            i1 = bisect.bisect_right(tx, xb)
+            seg = ys[max(0, i0 - 1):min(len(ys), i1 + 1)]
+            return py(max(seg)) if seg else plot.bottom()
+
+        h = bfm.height()
         placed = []
         for pk in sorted(sim["peaks"], key=lambda q: q["pos"]):
             X = px(pk["pos"])
@@ -177,13 +190,18 @@ class CEChart(QWidget):
             if not pk["detected"]:
                 txt += " (below limit)"
             w = bfm.horizontalAdvance(txt) + 6
-            ly = max(top_line, Y - 6)
+            clear = min(Y, trace_top(X - w / 2, X + w / 2)) - 6
+            ly = max(top_line, clear)
             if not pk["detected"]:
                 ly = min(ly, dy - 6)
-            for (lx, lw, lyy) in placed:
-                if abs(lx - X) < (lw + w) / 2 and abs(lyy - ly) < bfm.height():
-                    ly = lyy - bfm.height() - 1
-            ly = max(bfm.height(), ly)
+            moved = True
+            while moved:          # up past every label it would overlap
+                moved = False
+                for (lx, lw, lyy) in placed:
+                    if abs(lx - X) < (lw + w) / 2 and abs(lyy - ly) < h:
+                        ly = lyy - h - 1
+                        moved = True
+            ly = max(h, ly)
             placed.append((X, w, ly))
             colour = COLOURS.get(pk["name"], TRACE) if pk["detected"] else BELOW
             if Y - ly > 8:
@@ -378,6 +396,22 @@ class SimulatedCEDialog(QDialog):
             "own (BRCA1 ±1.5; BRAF and T9 fitted as if constant).")
         sp.addWidget(self.cyc_spin)
         self._cyc_for = None
+        self.hgap_label = QLabel("Heteroduplex gap ×")
+        sp.addWidget(self.hgap_label)
+        self.hgap_spin = QDoubleSpinBox()
+        self.hgap_spin.setRange(*cesim.HET_GAP_RANGE)
+        self.hgap_spin.setSingleStep(0.1)
+        self.hgap_spin.setDecimals(1)
+        self.hgap_spin.setToolTip(
+            "Spreads the two heteroduplexes apart in Tm (around their mean) "
+            "by this factor.  The computed gap between them is often only "
+            "0.4-0.5 °C, so at ×1 they leave the main peak almost together.  "
+            "Measured across 24 fragments (Ekstrøm et al. 2007) the gap was "
+            "0.82-2.0 times the computed one (median 1.12); BRCA1 #1 2.4, "
+            "where the least stable heteroduplex leaves the main peak first "
+            "and the other follows, then the mutant homoduplex.  Each run "
+            "preset starts at its own (BRCA1 ×2.4, BRAF and T9 ×1).")
+        sp.addWidget(self.hgap_spin)
         grid.addLayout(sp, row, 3)
 
         opts = QHBoxLayout()
@@ -487,6 +521,7 @@ class SimulatedCEDialog(QDialog):
         self.sep_slider.valueChanged.connect(self._refresh)
         self.spacing_combo.currentIndexChanged.connect(self._refresh)
         self.cyc_spin.valueChanged.connect(self._refresh)
+        self.hgap_spin.valueChanged.connect(self._refresh)
         self.det_spin.valueChanged.connect(self._refresh)
         self.zoom_spin.valueChanged.connect(self._refresh)
         for c in (self.noise_chk, self.stutter_chk, self.front_chk,
@@ -552,6 +587,11 @@ class SimulatedCEDialog(QDialog):
             self.cyc_spin.blockSignals(True)
             self.cyc_spin.setValue(cesim.RUNS[spacing].get("amp", 0.0))
             self.cyc_spin.blockSignals(False)
+            self.hgap_spin.blockSignals(True)
+            self.hgap_spin.setValue(cesim.RUNS[spacing].get("het_gap", 1.0))
+            self.hgap_spin.blockSignals(False)
+        self.hgap_spin.setEnabled(is_run)
+        self.hgap_label.setEnabled(is_run)
         fr = self.fractions() if self.three else None
         if self.three:
             self.wt_label.setText(f"<b>{self.names[0]}</b> (the rest): "
@@ -568,6 +608,7 @@ class SimulatedCEDialog(QDialog):
             primer=self.primer_chk.isChecked(),
             injection=self.inj_combo.currentData(),
             cycle_amp=self.cyc_spin.value() if is_run else None,
+            het_gap=self.hgap_spin.value() if is_run else None,
             spacing=spacing)
         span = self.sim.get("span_tm")
         span_txt = f" (span {span:.2f} °C)" if span else ""

@@ -14,6 +14,17 @@ All committed and pushed (main). What changed since the 12-23 section below
   refitting against BRCA1 run with 47–50 vs 47–59 °C cycles (gap ratio
   0.46–0.55 model, 0.50–0.56 measured). Notes in the window: hot runs (the
   measured gaps plateau at ~1/3), heteroduplex-gap spread (0.8–2×).
+- **Heteroduplex gap ×** control (0.8–2.5, run models only): spreads the
+  two heteroduplexes apart in Tm around their mean (`het_gap` in
+  `simulate`, `HET_GAP_RANGE`; peaks keep `dtm`, drawn from `dtm_run`).
+  Preset `run_brca1` starts at ×2.4 (its gap in the 2007 wide sweep was 2.4×
+  the computed one): the least stable heteroduplex then leaves the main peak
+  first, the other after it, then the mutant homoduplex, as measured (BRCA1
+  series rms 23 → 18 s; 43.5 °C 10/35/63 s vs 2/17/44 measured). BRAF/T9 ×1
+  (24 fragments: 0.82–2.0×, median 1.12). An asymmetric melting transition
+  was tried too (R 0.33, BRCA1 14 s, BRAF+T9 0.13 vs 0.12 min): not adopted.
+- Peak labels in the CE chart sit above the trace under their whole width
+  (no longer covering a neighbouring peak), stacked when they would overlap.
 - **Mismatch values** tested on the 27-fragment data: kras-fit stays (see
   `docs/hetfit_2007/README.md`); recommend NOT applying the archive refit.
 - Papers used (in `~/Nedlastinger` on the home PC): `Braf_CTCE.pdf`,
