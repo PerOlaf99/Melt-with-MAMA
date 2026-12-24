@@ -3,7 +3,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 import json, sys
 import numpy as np
 from scipy.optimize import least_squares
-D = json.load(open(HERE + "/data.json"))
+D = json.load(open(os.path.join(HERE, os.environ.get("HETFIT_DATA", "data.json"))))
 G = np.array(D["grid"])
 KRAS = {"AG": 2.61, "GT": 3.21, "GG": 3.53, "AC": 3.75, "CT": 4.25, "CC": 4.68}
 ARCH = {"AG": 2.84, "GT": 3.86, "GG": 3.80, "AC": 5.64, "CT": 7.81, "CC": 8.16}
@@ -22,7 +22,7 @@ def het_tms(e, model):
 def ratios(e, model):
     h1 = max(e["homo"]); h2 = min(e["homo"])
     f, s = het_tms(e, model)
-    low = min(f, s)
+    low = min(f, s, h2 - 1e-6)
     return (h1 - h2) / (h1 - low), (h1 - f) / (h1 - low), (h1 - s) / (h1 - low)
 def obs_ratios(e):
     o = e["obs"]; return o[0] / o[2], o[1] / o[2]
@@ -42,7 +42,9 @@ def report(name, model, frags=F):
     c2 = np.corrcoef([obs_ratios(e)[1] for e in frags], [ratios(e, model)[1] for e in frags])[0, 1]
     print(f"{name:34s} ratio rms {np.sqrt(np.mean(rr**2)):.3f} | het order right {order}/{len(frags)} | r(het1 ratio) {c2:+.2f}")
 TYPES = ["GT", "AC", "AG", "CT"]
-def fit_const(frags, start=ARCH):
+def fit_const(frags, start=None):
+    if start is None:   # the archive C·T (7.81) is off the end of a short grid
+        start = ARCH if G[-1] >= 8 else KRAS
     def f(p):
         m = dict(start); m.update(dict(zip(TYPES, p)))
         prior = (np.array(p) - np.array([start[t] for t in TYPES])) / 3.0  # weak pull to the archive values
@@ -73,4 +75,4 @@ print("   a %.2f b:" % mh[1], {t: round(v, 2) for t, v in mh[2].items()})
 print("leave-one-out ratio rms: refit per type %.3f, hybrid %.3f" % (loo(fit_const), loo(fit_hyb)))
 for nm, m in (("kras", KRAS), ("archive", ARCH), ("nn", "nn"), ("refit", mc), ("hybrid", mh)):
     print(f"   LOO-free in-sample {nm:8s}", np.round(np.sqrt(np.mean([x**2 for k, x in enumerate(resid(m, F)) if k % 3 != 2])), 3))
-json.dump({"refit": mc, "hybrid": [mh[1], mh[2]]}, open(HERE + "/params.json", "w"))
+json.dump({"refit": mc, "hybrid": [mh[1], mh[2]]}, open(os.path.join(HERE, os.environ.get("HETFIT_PARAMS", "params.json")), "w"))

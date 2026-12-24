@@ -22,9 +22,14 @@ All committed and pushed (main). What changed since the 12-23 section below
 
 **Open / next**
 1. BRCA1's G·T heteroduplex separates too early in every model (43.5 °C:
-   ~40 s vs 17 s measured): needs a whole-domain melting measure instead of
-   the Tm at the variant base — the next research step towards a proper
-   heteroduplex-melting model (`docs/hetfit_2007/README.md`).
+   ~40 s vs 17 s measured). Tested (second pass, `domain.py`): the whole
+   domain as measure is clearly worse; a ±7–15-base window around the variant
+   is ~10 % better on the 24 fragments, equal on BRAF/T9/BRCA1 and gives R
+   0.31 (theory paper 0.31–0.35) — a candidate, not adopted. No measure fixes
+   BRCA1's early separation, so look at the run model (cycling average,
+   chamber lag) next. Residuals follow domain length and the Tm step to the
+   next domain, not fragment length or ±1–10 neighbour GC (`features.py`;
+   `docs/hetfit_2007/README.md`).
 2. Hot runs: the measured plateau (gaps stay at ~1/3 of max well above
    Tm) is not modelled.
 3. Number of cycles (Fig. 4: gaps grow faster than linearly) — no control.

@@ -38,3 +38,42 @@ measured 17 s), so its effective destabilisation is smaller than computed. Ideas
 this dataset: a whole-domain measure (bases melted in a window around the run temperature,
 or the domain mean Tm) instead of the Tm at the variant base; the variant's distance from
 the domain boundary; loop entropy of the mismatch inside a melted domain.
+
+## Whole-domain and window measures (2026-12-24, second pass)
+
+`domain.py` scans every species (two homoduplexes; each heteroduplex at mismatch penalties
+0–6 kcal/mol in 0.5 steps and with santalucia-nn) for the open probability of every base,
+54–88 °C in 0.2 °C steps (cache: `HETFIT_CACHE`, ~5 min on 4 cores), and writes
+`data_<measure>.json`. `fit.py` / `validate.py` take `HETFIT_DATA=data_<measure>.json`
+and `HETFIT_PARAMS=<out>.json`. Measures (temperature where …):
+`site` the variant base is half open (= data.json; check: kras rms 0.113 vs 0.112);
+`domN` N % of the wild type's domain (bases within 1 °C of the site Tm) is open;
+`openhalf` half the domain's length of bases is open anywhere; `winW` the mean of bases
+site ± W is half open.
+
+| measure | kras-fit ratio rms | refit leave-one-out | BRAF+T9 rms (worst), kras | BRCA1 rms, kras | fitted R |
+|---|---|---|---|---|---|
+| site (current) | 0.113 | 0.114 | 0.11 (0.17) min | 23 s | 0.25 |
+| win7 | 0.107 | 0.104 | 0.12 (0.19) | 22 s | 0.29 |
+| win15 | 0.105 | 0.101 | 0.13 (0.22) | 21 s | 0.31 |
+| dom20 | 0.110 | 0.106 | 0.15 (0.23) | 20 s | 0.32 |
+| dom50 (whole domain) | 0.164 | 0.160 | 0.15 (0.26) | 39 s | 0.59 |
+| dom80 | 0.228 | 0.221 | — | — | — |
+| openhalf | 0.176 | 0.163 | 0.81 (1.28) | 30 s | 0.35 |
+
+- The whole domain (dom50, openhalf, dom80) is clearly worse: a mismatch does not shift the
+  whole domain's melting; it opens its neighbourhood first.
+- A local window of ±7–15 bases is slightly better on the 24 fragments (about 8–11 %), about
+  equal on BRAF/T9/BRCA1, and brings the fitted mobility ratio R (0.29–0.32) into the range
+  the theory paper measured (vm/va 0.65–0.69, R 0.31–0.35); the site measure needs 0.25.
+  Small gain on n = 24: a candidate, not adopted.
+- BRCA1's early separation at 43.5 °C (model ~41–44 s against 17 s measured, and the mutant
+  homoduplex 10 s against 2 s) is unchanged by every measure, so it is not the Tm measure;
+  look at the run model (cycling average, chamber lag at the low set point) instead.
+
+`features.py`: kras-fit residuals vs sequence features (Pearson r, n = 24). Fragment length,
+distance from clamp or far end, GC of the ±1, ±2–3 and ±4–10 neighbours: all |r| ≤ 0.27.
+Domain length (r −0.48 with the first-heteroduplex residual) and the Tm step to the next
+domain (r −0.50 with the measured heteroduplex spread) stand out. Mismatch pair: 22 of 24
+are transitions (G·T/A·C), 2 transversions (C·T/A·G), so the A·G and C·T values rest on two
+fragments.

@@ -5,7 +5,7 @@ import numpy as np
 from scipy.optimize import least_squares
 sys.path.insert(0, HERE)
 from fit import D, KRAS, ARCH, het_tms, FIRST
-P = json.load(open(HERE + "/params.json"))
+P = json.load(open(os.path.join(HERE, os.environ.get("HETFIT_PARAMS", "params.json"))))
 MODELS = {"kras-fit": KRAS, "archive": ARCH, "nn": "nn", "refit": P["refit"], "hybrid": ("hyb", P["hybrid"][0], P["hybrid"][1])}
 T = np.arange(41.5, 58, 1.0)
 OBS = [np.array(v, float) for v in ([0,0,2,10,24,47,69,80,85,74,65,37,37,33,32,31,30],
